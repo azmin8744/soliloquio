@@ -9,17 +9,17 @@ pub struct Model {
     pub id: Uuid,
     #[sea_orm(column_type = "Text")]
     pub title: String,
-    pub user_id: Uuid,
-    pub is_published: bool,
-    pub first_published_at: Option<DateTime>,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
     #[sea_orm(column_type = "Text", nullable)]
     pub markdown_content: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub description: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub slug: Option<String>,
+    pub user_id: Uuid,
+    pub is_published: bool,
+    pub first_published_at: Option<DateTime>,
+    pub created_at: DateTime,
+    pub updated_at: DateTime,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
