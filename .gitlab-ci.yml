@@ -15,8 +15,14 @@ variables:
     - docker:29-dind
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - |
+      cat > /tmp/buildkitd.toml <<'EOF'
+      [registry."registry.example.com"]
+        http = true
+        insecure = true
+      EOF
     - docker context create myctx
-    - docker buildx create --use --driver docker-container myctx
+    - docker buildx create --use --driver docker-container --config /tmp/buildkitd.toml myctx
 
 build:backend:
   extends: .docker_build
