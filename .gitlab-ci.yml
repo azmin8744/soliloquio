@@ -15,7 +15,8 @@ variables:
     - docker:29-dind
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - docker buildx create --use --driver docker-container
+    - docker context create myctx
+    - docker buildx create --use --driver docker-container myctx
 
 build:backend:
   extends: .docker_build
