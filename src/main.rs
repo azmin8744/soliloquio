@@ -69,7 +69,7 @@ async fn graphiql() -> HttpResponse {
         .content_type("text/html; charset=utf-8")
         .body(
             GraphiQLSource::build()
-                .endpoint("/")
+                .endpoint("/graphql")
                 .subscription_endpoint("/ws")
                 .finish(),
         )
@@ -220,7 +220,7 @@ async fn main() -> std::io::Result<()> {
                 web::scope("")
                     .wrap(main_cors)
                     .service(web::resource("/").guard(guard::Get()).to(graphiql))
-                    .service(web::resource("/").guard(guard::Post()).to(index))
+                    .service(web::resource("/graphql").guard(guard::Post()).to(index))
                     .service(web::resource("/ws").to(index_ws))
                     .service(web::resource("/health").guard(guard::Get()).to(health))
                     .service(web::resource("/upload").guard(guard::Post()).to(upload::upload))
