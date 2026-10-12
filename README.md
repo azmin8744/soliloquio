@@ -126,7 +126,7 @@ Required for email verification and password reset.
 
 | Path | Description |
 |---|---|
-| `POST /` | Authenticated GraphQL API |
+| `POST /graphql` | Authenticated GraphQL API |
 | `GET /` | GraphiQL IDE |
 | `WS /ws` | GraphQL subscriptions |
 | `POST /public` | Public API (API key auth) |
