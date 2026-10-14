@@ -1,4 +1,5 @@
 stages:
+  - test
   - build
 
 variables:
@@ -63,3 +64,29 @@ build:frontend:
         $TAGS \
         --push \
         ./client
+
+check:frontend:
+  stage: test
+  image: node:24-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - client/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  cache:
+    key:
+      files:
+        - client/pnpm-lock.yaml
+    paths:
+      - client/.pnpm-store
+  before_script:
+    - cd client
+    - corepack enable
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+  script:
+    - pnpm check
+    - pnpm test
+    - pnpm build
