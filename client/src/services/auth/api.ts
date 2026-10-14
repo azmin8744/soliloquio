@@ -235,11 +235,9 @@ export async function verifyEmail(token: string): Promise<UserMutationResult> {
 
 export async function resendVerificationEmail(): Promise<UserMutationResult> {
   const client = getGraphQLClient();
-  const data = await client.request<
-    { resendVerificationEmail: UserMutationResult }
-  >(
-    RESEND_VERIFICATION_MUTATION,
-  );
+  const data = await client.request<{
+    resendVerificationEmail: UserMutationResult;
+  }>(RESEND_VERIFICATION_MUTATION);
   return data.resendVerificationEmail;
 }
 

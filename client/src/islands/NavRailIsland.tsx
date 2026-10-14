@@ -15,8 +15,8 @@ function NavRailIslandInner({ activePage }: NavRailIslandProps) {
   useEffect(() => {
     if (!isLoading && !user) {
       // Save unsaved editor work before redirecting
-      import("../utils/workspace_signals.ts").then(
-        ({ activePostId, editorBuffer, isDirty }) => {
+      import("../utils/workspace_signals.ts")
+        .then(({ activePostId, editorBuffer, isDirty }) => {
           if (isDirty.value && activePostId.value) {
             localStorage.setItem(
               "soliloquio_editor_recovery",
@@ -26,10 +26,11 @@ function NavRailIslandInner({ activePage }: NavRailIslandProps) {
               }),
             );
           }
-        },
-      ).catch(() => {}).finally(() => {
-        globalThis.location.href = "/auth/signin";
-      });
+        })
+        .catch(() => {})
+        .finally(() => {
+          globalThis.location.href = "/auth/signin";
+        });
     }
   }, [isLoading, user]);
 

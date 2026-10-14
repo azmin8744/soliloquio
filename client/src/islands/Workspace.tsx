@@ -66,7 +66,9 @@ function WorkspaceInner() {
     try {
       const saved = localStorage.getItem(RECOVERY_KEY);
       if (saved) setRecoveryToast(true);
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
   }, []);
 
   const restoreBuffer = useCallback(() => {
@@ -88,14 +90,18 @@ function WorkspaceInner() {
         };
       }
       localStorage.removeItem(RECOVERY_KEY);
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     setRecoveryToast(false);
   }, []);
 
   const dismissRecovery = useCallback(() => {
     try {
       localStorage.removeItem(RECOVERY_KEY);
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     setRecoveryToast(false);
   }, []);
 
@@ -124,25 +130,28 @@ function WorkspaceInner() {
   useAutoSave(doSave, isDirty.value);
 
   // Post switching with dirty guard
-  const handleSelectPost = useCallback((id: string) => {
-    if (id !== activePostId.value) {
-      if (isDirty.value) {
-        const choice = confirm(
-          "You have unsaved changes. Save before switching?",
-        );
-        if (choice) {
-          doSave();
+  const handleSelectPost = useCallback(
+    (id: string) => {
+      if (id !== activePostId.value) {
+        if (isDirty.value) {
+          const choice = confirm(
+            "You have unsaved changes. Save before switching?",
+          );
+          if (choice) {
+            doSave();
+          }
+          // If they cancel, we still switch (discard). The confirm wording
+          // is "OK = save, Cancel = discard".
         }
-        // If they cancel, we still switch (discard). The confirm wording
-        // is "OK = save, Cancel = discard".
+        activePostId.value = id;
+        const post = postsSignal.value.find((p) => p.id === id);
+        if (post) loadPostIntoBuffer(post);
+        isPreviewToggled.value = false;
       }
-      activePostId.value = id;
-      const post = postsSignal.value.find((p) => p.id === id);
-      if (post) loadPostIntoBuffer(post);
-      isPreviewToggled.value = false;
-    }
-    setMobileView("editor");
-  }, [doSave, setMobileView]);
+      setMobileView("editor");
+    },
+    [doSave, setMobileView],
+  );
 
   // New post
   const handleNewPost = useCallback(() => {
@@ -164,28 +173,31 @@ function WorkspaceInner() {
   const handleDelete = useCallback(() => {
     const post = activePost.value;
     if (!post) return;
-    deletePost.mutate({ id: post.id }, {
-      onSuccess: () => {
-        activePostId.value = null;
-        editorBuffer.value = {
-          title: "",
-          markdownContent: "",
-          isPublished: false,
-          description: "",
-          slug: "",
-          coverImage: "",
-        };
-        lastSavedBuffer.value = {
-          title: "",
-          markdownContent: "",
-          isPublished: false,
-          description: "",
-          slug: "",
-          coverImage: "",
-        };
-        setMobileView("list");
+    deletePost.mutate(
+      { id: post.id },
+      {
+        onSuccess: () => {
+          activePostId.value = null;
+          editorBuffer.value = {
+            title: "",
+            markdownContent: "",
+            isPublished: false,
+            description: "",
+            slug: "",
+            coverImage: "",
+          };
+          lastSavedBuffer.value = {
+            title: "",
+            markdownContent: "",
+            isPublished: false,
+            description: "",
+            slug: "",
+            coverImage: "",
+          };
+          setMobileView("list");
+        },
       },
-    });
+    );
   }, []);
 
   // Buffer change
@@ -242,11 +254,13 @@ function WorkspaceInner() {
           activePost={activePost.value}
           onBufferChange={handleBufferChange}
           onTogglePreview={() =>
-            isPreviewToggled.value = !isPreviewToggled.value}
+            (isPreviewToggled.value = !isPreviewToggled.value)
+          }
           onTogglePublish={() =>
             handleBufferChange({
               isPublished: !editorBuffer.value.isPublished,
-            })}
+            })
+          }
           onSave={doSave}
           isSaving={updatePost.isPending}
           isDirty={isDirty.value}

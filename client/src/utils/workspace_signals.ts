@@ -21,7 +21,9 @@ function loadSort(): PostSortParams {
   try {
     const raw = localStorage.getItem(SORT_STORAGE_KEY);
     if (raw) return JSON.parse(raw);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   return DEFAULT_SORT;
 }
 
@@ -33,7 +35,9 @@ export function setSort(sort: PostSortParams) {
   sortSignal.value = sort;
   try {
     localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify(sort));
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 }
 
 export const searchSignal = signal("");
@@ -77,12 +81,14 @@ export const activePost = computed(() => {
 export const isDirty = computed(() => {
   const saved = lastSavedBuffer.value;
   const current = editorBuffer.value;
-  return saved.title !== current.title ||
+  return (
+    saved.title !== current.title ||
     saved.markdownContent !== current.markdownContent ||
     saved.isPublished !== current.isPublished ||
     saved.description !== current.description ||
     saved.slug !== current.slug ||
-    saved.coverImage !== current.coverImage;
+    saved.coverImage !== current.coverImage
+  );
 });
 
 /** Load a post into the editor buffer and mark as clean */

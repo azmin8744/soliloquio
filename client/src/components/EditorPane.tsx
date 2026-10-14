@@ -155,107 +155,107 @@ export function EditorPane({
       </div>
 
       {/* Editor / Preview */}
-      {isPreviewToggled
-        ? (
-          <div class="flex-1 overflow-y-auto p-6 bg-white">
-            <h1 class="text-2xl font-bold mb-4">{buffer.title}</h1>
-            <div
-              class="prose max-w-none"
-              dangerouslySetInnerHTML={{ __html: activePost.content }}
-            />
-          </div>
-        )
-        : (
-          <div class="flex-1 flex flex-col overflow-y-auto">
-            {/* Title */}
-            <input
-              type="text"
-              value={buffer.title}
+      {isPreviewToggled ? (
+        <div class="flex-1 overflow-y-auto p-6 bg-white">
+          <h1 class="text-2xl font-bold mb-4">{buffer.title}</h1>
+          <div
+            class="prose max-w-none"
+            dangerouslySetInnerHTML={{ __html: activePost.content }}
+          />
+        </div>
+      ) : (
+        <div class="flex-1 flex flex-col overflow-y-auto">
+          {/* Title */}
+          <input
+            type="text"
+            value={buffer.title}
+            onInput={(e) =>
+              onBufferChange({
+                title: (e.target as HTMLInputElement).value,
+              })
+            }
+            placeholder="Post title"
+            class="w-full px-4 pt-4 pb-3 text-lg font-semibold border-b border-gray-200 outline-none bg-white placeholder-gray-300"
+          />
+          {/* Body + icon strip */}
+          <div class="relative flex-1 flex flex-col">
+            {/* Floating icon strip — scoped to body, below divider */}
+            <div class="absolute right-0 top-0 h-full flex flex-col items-center pt-3 gap-2 z-10 w-16">
+              {/* Metadata icon */}
+              <button
+                type="button"
+                title="Metadata"
+                onClick={() => {
+                  onToggleMetaTab("meta");
+                  if (!metaActive) onNavigateToMeta?.();
+                }}
+                class={`p-1.5 rounded transition-colors ${
+                  metaActive
+                    ? "text-indigo-600 bg-indigo-50"
+                    : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M7 7h.01M7 12h.01M7 17h.01M11 7h6M11 12h6M11 17h6"
+                  />
+                </svg>
+              </button>
+              {/* Images icon */}
+              <button
+                type="button"
+                title="Images"
+                onClick={() => {
+                  onToggleMetaTab("images");
+                  if (!imgActive) onNavigateToMeta?.();
+                }}
+                class={`p-1.5 rounded transition-colors ${
+                  imgActive
+                    ? "text-indigo-600 bg-indigo-50"
+                    : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 6h.01M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            {/* Body */}
+            <textarea
+              ref={textareaRef}
+              value={buffer.markdownContent}
               onInput={(e) =>
                 onBufferChange({
-                  title: (e.target as HTMLInputElement).value,
-                })}
-              placeholder="Post title"
-              class="w-full px-4 pt-4 pb-3 text-lg font-semibold border-b border-gray-200 outline-none bg-white placeholder-gray-300"
+                  markdownContent: (e.target as HTMLTextAreaElement).value,
+                })
+              }
+              placeholder="Write your post in Markdown..."
+              class="flex-1 w-full pr-11 px-4 py-3 font-mono text-sm outline-none resize-none bg-white"
             />
-            {/* Body + icon strip */}
-            <div class="relative flex-1 flex flex-col">
-              {/* Floating icon strip — scoped to body, below divider */}
-              <div class="absolute right-0 top-0 h-full flex flex-col items-center pt-3 gap-2 z-10 w-16">
-                {/* Metadata icon */}
-                <button
-                  type="button"
-                  title="Metadata"
-                  onClick={() => {
-                    onToggleMetaTab("meta");
-                    if (!metaActive) onNavigateToMeta?.();
-                  }}
-                  class={`p-1.5 rounded transition-colors ${
-                    metaActive
-                      ? "text-indigo-600 bg-indigo-50"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M7 7h.01M7 12h.01M7 17h.01M11 7h6M11 12h6M11 17h6"
-                    />
-                  </svg>
-                </button>
-                {/* Images icon */}
-                <button
-                  type="button"
-                  title="Images"
-                  onClick={() => {
-                    onToggleMetaTab("images");
-                    if (!imgActive) onNavigateToMeta?.();
-                  }}
-                  class={`p-1.5 rounded transition-colors ${
-                    imgActive
-                      ? "text-indigo-600 bg-indigo-50"
-                      : "text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                  }`}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 6h.01M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z"
-                    />
-                  </svg>
-                </button>
-              </div>
-
-              {/* Body */}
-              <textarea
-                ref={textareaRef}
-                value={buffer.markdownContent}
-                onInput={(e) =>
-                  onBufferChange({
-                    markdownContent: (e.target as HTMLTextAreaElement).value,
-                  })}
-                placeholder="Write your post in Markdown..."
-                class="flex-1 w-full pr-11 px-4 py-3 font-mono text-sm outline-none resize-none bg-white"
-              />
-            </div>
           </div>
-        )}
+        </div>
+      )}
     </div>
   );
 }

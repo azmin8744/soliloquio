@@ -28,7 +28,7 @@ export function usePosts(sort?: PostSortParams, search?: string) {
     initialPageParam: undefined,
     getNextPageParam: (lastPage) =>
       lastPage.pageInfo.hasNextPage
-        ? lastPage.pageInfo.endCursor ?? undefined
+        ? (lastPage.pageInfo.endCursor ?? undefined)
         : undefined,
   });
 }

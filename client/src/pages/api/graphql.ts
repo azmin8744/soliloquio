@@ -28,8 +28,9 @@ const AUTH_ERROR_STRINGS = [
 ];
 
 function isAuthMessage(msg: unknown): boolean {
-  return typeof msg === "string" &&
-    AUTH_ERROR_STRINGS.some((s) => msg.includes(s));
+  return (
+    typeof msg === "string" && AUTH_ERROR_STRINGS.some((s) => msg.includes(s))
+  );
 }
 
 // Check if response is auth error (top-level errors or mutation AuthError payloads)
@@ -41,7 +42,7 @@ function isAuthError(json: unknown): boolean {
   if (Array.isArray(root.errors)) {
     if (
       (root.errors as Array<{ message?: unknown }>).some((e) =>
-        isAuthMessage(e.message)
+        isAuthMessage(e.message),
       )
     ) {
       return true;
@@ -63,8 +64,8 @@ function isAuthError(json: unknown): boolean {
 }
 
 export const POST: APIRoute = async ({ request: req }) => {
-  const endpoint = process.env.GRAPHQL_ENDPOINT ||
-    "http://localhost:8000/graphql";
+  const endpoint =
+    process.env.GRAPHQL_ENDPOINT || "http://localhost:8000/graphql";
 
   const requestId = crypto.randomUUID();
   const ip = getClientIp(req);
@@ -119,7 +120,7 @@ export const POST: APIRoute = async ({ request: req }) => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Cookie": cookieHeader || "",
+            Cookie: cookieHeader || "",
             "X-Request-ID": requestId,
           },
           body: JSON.stringify({
@@ -150,7 +151,7 @@ export const POST: APIRoute = async ({ request: req }) => {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                "Cookie": newCookieHeader,
+                Cookie: newCookieHeader,
                 "X-Request-ID": requestId,
               },
               body,

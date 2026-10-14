@@ -9,13 +9,15 @@ type LogFields = {
 type Level = "info" | "warn" | "error";
 
 function emit(level: Level, event: string, fields: LogFields) {
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    level,
-    service: "soliloquio-client",
-    event,
-    ...fields,
-  }));
+  console.log(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level,
+      service: "soliloquio-client",
+      event,
+      ...fields,
+    }),
+  );
 }
 
 export const logger = {

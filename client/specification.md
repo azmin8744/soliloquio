@@ -66,12 +66,10 @@ export const activePostId = signal<string | null>(null);
 export const isPreviewToggled = signal<boolean>(true);
 
 [cite_start]; // Buffer for unsaved changes [cite: 1, 11]
-export const editorBuffer = signal<
-  {
-    title: string;
-    markdownContent: string;
-  } | null
->(null);
+export const editorBuffer = signal<{
+  title: string;
+  markdownContent: string;
+} | null>(null);
 
 export const activePost = computed(() => {
   const id = activePostId.value;

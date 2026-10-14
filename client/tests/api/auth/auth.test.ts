@@ -71,9 +71,12 @@ describe("POST /api/auth/refresh", () => {
 
   test("200 and forwards cookies on success", async () => {
     mockFetch(
-      jsonResponse({ data: { refreshAccessToken: { token: "N" } } }, {
-        setCookies: ["access_token=N", "refresh_token=R2"],
-      }),
+      jsonResponse(
+        { data: { refreshAccessToken: { token: "N" } } },
+        {
+          setCookies: ["access_token=N", "refresh_token=R2"],
+        },
+      ),
     );
     const res = await refresh(
       ctx(req("/api/auth/refresh", "POST", "refresh_token=R")),

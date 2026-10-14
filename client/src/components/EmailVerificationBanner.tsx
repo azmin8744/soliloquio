@@ -4,9 +4,9 @@ interface EmailVerificationBannerProps {
   resendMutation: UseMutationResult<unknown, Error, void>;
 }
 
-export function EmailVerificationBanner(
-  { resendMutation }: EmailVerificationBannerProps,
-) {
+export function EmailVerificationBanner({
+  resendMutation,
+}: EmailVerificationBannerProps) {
   return (
     <div class="bg-yellow-50 border-b border-yellow-200 px-4 py-2 flex items-center justify-between flex-shrink-0">
       <p class="text-sm text-yellow-800">
@@ -24,8 +24,8 @@ export function EmailVerificationBanner(
         {resendMutation.isPending
           ? "Sending..."
           : resendMutation.isSuccess
-          ? "Sent!"
-          : "Resend email"}
+            ? "Sent!"
+            : "Resend email"}
       </button>
     </div>
   );

@@ -21,12 +21,12 @@ Requires Node.js 24+ and pnpm (`corepack enable`).
 
 Read at runtime via `process.env` (not inlined at build).
 
-| Variable           | Default                         | Description                       |
-| ------------------ | ------------------------------- | --------------------------------- |
-| `PORT`             | 3000 (dev), 8000 (Docker)       | Server port                       |
-| `HOST`             | `localhost` (`0.0.0.0` Docker)  | Bind address (built server)       |
-| `GRAPHQL_ENDPOINT` | `http://localhost:8000/graphql` | Backend GraphQL URL               |
-| `BACKEND_BASE`     | `http://localhost:8000`         | Backend base for upload + assets  |
+| Variable           | Default                         | Description                      |
+| ------------------ | ------------------------------- | -------------------------------- |
+| `PORT`             | 3000 (dev), 8000 (Docker)       | Server port                      |
+| `HOST`             | `localhost` (`0.0.0.0` Docker)  | Bind address (built server)      |
+| `GRAPHQL_ENDPOINT` | `http://localhost:8000/graphql` | Backend GraphQL URL              |
+| `BACKEND_BASE`     | `http://localhost:8000`         | Backend base for upload + assets |
 
 ## Architecture
 

@@ -29,7 +29,9 @@ test("proxies image as webp", async () => {
     new Response("IMG", { headers: { "Content-Type": "image/png" } }),
   );
   const res = await GET(ctx(req, { path: "u/thumb.webp" }));
-  expect(fetchFn.mock.calls[0][0]).toBe("http://backend:8000/assets/u/thumb.webp");
+  expect(fetchFn.mock.calls[0][0]).toBe(
+    "http://backend:8000/assets/u/thumb.webp",
+  );
   expect(res.status).toBe(200);
   expect(res.headers.get("Content-Type")).toBe("image/webp");
   expect(await res.text()).toBe("IMG");

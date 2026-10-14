@@ -59,9 +59,12 @@ describe("POST /api/graphql pass-through", () => {
 
   test("forwards every Set-Cookie separately", async () => {
     mockFetch(
-      jsonResponse({ data: { signIn: { token: "t" } } }, {
-        setCookies: ["access_token=A; HttpOnly", "refresh_token=R; HttpOnly"],
-      }),
+      jsonResponse(
+        { data: { signIn: { token: "t" } } },
+        {
+          setCookies: ["access_token=A; HttpOnly", "refresh_token=R; HttpOnly"],
+        },
+      ),
     );
     const res = await POST(ctx(req(null)));
     expect(res.headers.getSetCookie()).toEqual([
@@ -105,10 +108,13 @@ describe("POST /api/graphql refresh + retry", () => {
         { data: { refreshAccessToken: { token: "NEW", refreshToken: "RT2" } } },
         { setCookies: ["access_token=NEW; HttpOnly", "refresh_token=RT2"] },
       ),
-      jsonResponse({ data: { me: { id: "1" } } }, {
-        status: 200,
-        setCookies: ["ignored=1"],
-      }),
+      jsonResponse(
+        { data: { me: { id: "1" } } },
+        {
+          status: 200,
+          setCookies: ["ignored=1"],
+        },
+      ),
     );
 
     const res = await POST(ctx(req()));

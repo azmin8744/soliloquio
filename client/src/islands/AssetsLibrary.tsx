@@ -89,13 +89,8 @@ function AssetCard({ asset }: { asset: Asset }) {
 }
 
 function AssetsLibraryInner() {
-  const {
-    data,
-    isLoading,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useAssets();
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useAssets();
   const upload = useUploadAsset();
   const sentinelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -151,24 +146,19 @@ function AssetsLibraryInner() {
 
       {/* Grid */}
       <div class="flex-1 overflow-y-auto p-6">
-        {isLoading
-          ? <p class="text-sm text-gray-500">Loading assets…</p>
-          : assets.length === 0
-          ? (
-            <div class="flex flex-col items-center justify-center h-48 text-gray-400">
-              <p class="text-sm">No assets yet. Upload your first image.</p>
-            </div>
-          )
-          : (
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {assets.map((asset) => (
-                <AssetCard
-                  key={asset.id}
-                  asset={asset}
-                />
-              ))}
-            </div>
-          )}
+        {isLoading ? (
+          <p class="text-sm text-gray-500">Loading assets…</p>
+        ) : assets.length === 0 ? (
+          <div class="flex flex-col items-center justify-center h-48 text-gray-400">
+            <p class="text-sm">No assets yet. Upload your first image.</p>
+          </div>
+        ) : (
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {assets.map((asset) => (
+              <AssetCard key={asset.id} asset={asset} />
+            ))}
+          </div>
+        )}
         <div ref={sentinelRef} class="h-4" />
         {isFetchingNextPage && (
           <p class="text-center text-sm text-gray-400 mt-2">Loading more…</p>

@@ -31,9 +31,14 @@ interface ImageTileProps {
   onClearCover: () => void;
 }
 
-function ImageTile(
-  { asset, selected, onSelect, isCover, onSetCover, onClearCover }: ImageTileProps,
-) {
+function ImageTile({
+  asset,
+  selected,
+  onSelect,
+  isCover,
+  onSetCover,
+  onClearCover,
+}: ImageTileProps) {
   const [showSizes, setShowSizes] = useState(false);
 
   useEffect(() => {
@@ -73,33 +78,37 @@ function ImageTile(
       >
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); setShowSizes(true); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowSizes(true);
+          }}
           class="px-2 py-1 text-xs font-medium text-white bg-indigo-600 rounded hover:bg-indigo-700"
         >
           Insert
         </button>
-        {isCover
-          ? (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onClearCover(); }}
-              class="px-2 py-1 text-xs font-medium text-white bg-gray-600 rounded hover:bg-gray-700"
-            >
-              Remove
-            </button>
-          )
-          : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSetCover(`${globalThis.location.origin}${asset.urls.large}`);
-              }}
-              class="px-2 py-1 text-xs font-medium text-white bg-emerald-600 rounded hover:bg-emerald-700"
-            >
-              Set cover
-            </button>
-          )}
+        {isCover ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearCover();
+            }}
+            class="px-2 py-1 text-xs font-medium text-white bg-gray-600 rounded hover:bg-gray-700"
+          >
+            Remove
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSetCover(`${globalThis.location.origin}${asset.urls.large}`);
+            }}
+            class="px-2 py-1 text-xs font-medium text-white bg-emerald-600 rounded hover:bg-emerald-700"
+          >
+            Set cover
+          </button>
+        )}
       </div>
       {/* Size dropdown */}
       {showSizes && (
@@ -130,44 +139,41 @@ function ImageTile(
   );
 }
 
-function MetaTab(
-  { buffer, onBufferChange, onSwitchToImages }: Pick<
-    MetadataPaneProps,
-    "buffer" | "onBufferChange" | "onSwitchToImages"
-  >,
-) {
+function MetaTab({
+  buffer,
+  onBufferChange,
+  onSwitchToImages,
+}: Pick<MetadataPaneProps, "buffer" | "onBufferChange" | "onSwitchToImages">) {
   return (
     <div class="flex flex-col gap-3 p-4">
       <div>
         <label class="block text-xs font-medium text-gray-500 mb-1">
           Cover image
         </label>
-        {buffer.coverImage
-          ? (
-            <div class="relative rounded overflow-hidden bg-gray-100">
-              <img
-                src={buffer.coverImage}
-                alt="Cover"
-                class="w-full h-24 object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => onBufferChange({ coverImage: "" })}
-                class="absolute top-1 right-1 px-1.5 py-0.5 text-xs font-medium bg-black/60 text-white rounded hover:bg-black/80"
-              >
-                Remove
-              </button>
-            </div>
-          )
-          : (
+        {buffer.coverImage ? (
+          <div class="relative rounded overflow-hidden bg-gray-100">
+            <img
+              src={buffer.coverImage}
+              alt="Cover"
+              class="w-full h-24 object-cover"
+            />
             <button
               type="button"
-              onClick={onSwitchToImages}
-              class="w-full px-2 py-2 text-xs text-indigo-600 border border-dashed border-indigo-300 rounded hover:bg-indigo-50 text-center"
+              onClick={() => onBufferChange({ coverImage: "" })}
+              class="absolute top-1 right-1 px-1.5 py-0.5 text-xs font-medium bg-black/60 text-white rounded hover:bg-black/80"
             >
-              Pick from Images →
+              Remove
             </button>
-          )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onSwitchToImages}
+            class="w-full px-2 py-2 text-xs text-indigo-600 border border-dashed border-indigo-300 rounded hover:bg-indigo-50 text-center"
+          >
+            Pick from Images →
+          </button>
+        )}
       </div>
       <div>
         <label class="block text-xs font-medium text-gray-500 mb-1">Slug</label>
@@ -175,7 +181,8 @@ function MetaTab(
           type="text"
           value={buffer.slug}
           onInput={(e) =>
-            onBufferChange({ slug: (e.target as HTMLInputElement).value })}
+            onBufferChange({ slug: (e.target as HTMLInputElement).value })
+          }
           placeholder="auto-generated from title"
           class="w-full px-2 py-1.5 text-sm font-mono border border-gray-200 rounded outline-none focus:border-indigo-400 text-gray-700"
         />
@@ -189,7 +196,8 @@ function MetaTab(
           onInput={(e) =>
             onBufferChange({
               description: (e.target as HTMLTextAreaElement).value,
-            })}
+            })
+          }
           rows={2}
           placeholder="Short description…"
           class="w-full px-2 py-1.5 text-sm border border-gray-200 rounded outline-none focus:border-indigo-400 resize-none text-gray-700"
@@ -199,12 +207,15 @@ function MetaTab(
   );
 }
 
-function ImagesTab(
-  { buffer, onBufferChange, selectedId, onSelect }: Pick<
-    MetadataPaneProps,
-    "buffer" | "onBufferChange"
-  > & { selectedId: string | null; onSelect: (id: string | null) => void },
-) {
+function ImagesTab({
+  buffer,
+  onBufferChange,
+  selectedId,
+  onSelect,
+}: Pick<MetadataPaneProps, "buffer" | "onBufferChange"> & {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}) {
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useAssets();
   const upload = useUploadAsset();
   const assets = data?.pages.flatMap((p) => p.nodes) ?? [];
@@ -236,9 +247,11 @@ function ImagesTab(
               asset={asset}
               selected={selectedId === asset.id}
               onSelect={onSelect}
-              isCover={!!buffer.coverImage &&
+              isCover={
+                !!buffer.coverImage &&
                 buffer.coverImage ===
-                  `${globalThis.location.origin}${asset.urls.large}`}
+                  `${globalThis.location.origin}${asset.urls.large}`
+              }
               onSetCover={(url) => onBufferChange({ coverImage: url })}
               onClearCover={() => onBufferChange({ coverImage: "" })}
             />
@@ -262,16 +275,14 @@ function ImagesTab(
   );
 }
 
-export function MetadataPane(
-  {
-    activeTab,
-    buffer,
-    onBufferChange,
-    onSwitchToImages,
-    onBack,
-    class: extraClass,
-  }: MetadataPaneProps,
-) {
+export function MetadataPane({
+  activeTab,
+  buffer,
+  onBufferChange,
+  onSwitchToImages,
+  onBack,
+  class: extraClass,
+}: MetadataPaneProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -295,22 +306,20 @@ export function MetadataPane(
           </button>
         </div>
       )}
-      {activeTab === "meta"
-        ? (
-          <MetaTab
-            buffer={buffer}
-            onBufferChange={onBufferChange}
-            onSwitchToImages={onSwitchToImages}
-          />
-        )
-        : (
-          <ImagesTab
-            buffer={buffer}
-            onBufferChange={onBufferChange}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
-        )}
+      {activeTab === "meta" ? (
+        <MetaTab
+          buffer={buffer}
+          onBufferChange={onBufferChange}
+          onSwitchToImages={onSwitchToImages}
+        />
+      ) : (
+        <ImagesTab
+          buffer={buffer}
+          onBufferChange={onBufferChange}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+        />
+      )}
     </div>
   );
 }

@@ -18,13 +18,24 @@ interface NavRailLinkProps {
   children: ComponentChildren;
 }
 
-export function NavRailLink(
-  { href, active, title, children }: NavRailLinkProps,
-) {
+export function NavRailLink({
+  href,
+  active,
+  title,
+  children,
+}: NavRailLinkProps) {
   if (active) {
-    return <span class={NavRailPanel(true)} title={title}>{children}</span>;
+    return (
+      <span class={NavRailPanel(true)} title={title}>
+        {children}
+      </span>
+    );
   }
-  return <a href={href} class={NavRailPanel()} title={title}>{children}</a>;
+  return (
+    <a href={href} class={NavRailPanel()} title={title}>
+      {children}
+    </a>
+  );
 }
 
 interface NavRailButtonProps {
@@ -34,9 +45,12 @@ interface NavRailButtonProps {
   children: ComponentChildren;
 }
 
-export function NavRailButton(
-  { onClick, disabled, title, children }: NavRailButtonProps,
-) {
+export function NavRailButton({
+  onClick,
+  disabled,
+  title,
+  children,
+}: NavRailButtonProps) {
   return (
     <button
       type="button"
@@ -110,9 +124,13 @@ interface NavRailProps {
   activePage: "posts" | "assets" | "settings";
 }
 
-export function NavRail(
-  { user, isLoading, onLogout, isLoggingOut, activePage }: NavRailProps,
-) {
+export function NavRail({
+  user,
+  isLoading,
+  onLogout,
+  isLoggingOut,
+  activePage,
+}: NavRailProps) {
   return (
     <div class="w-16 bg-gray-900 hidden md:flex flex-col items-center py-4 flex-shrink-0">
       <div class="flex flex-col items-center gap-1">
@@ -136,42 +154,44 @@ export function NavRail(
       </div>
 
       <div class="flex flex-col items-center gap-1 mt-auto">
-        {isLoading
-          ? <div class="w-8 h-8 bg-gray-700 rounded-full animate-pulse" />
-          : user
-          ? (
-            <>
-              <NavRailLink
-                href="/settings"
-                active={activePage === "settings"}
-                title="Settings"
-              >
-                <GearIcon />
-              </NavRailLink>
-              <div
-                class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white text-xs font-medium my-1"
-                title={user.email}
-              >
-                {user.email[0].toUpperCase()}
-              </div>
-              <NavRailButton
-                onClick={onLogout}
-                disabled={isLoggingOut}
-                title="Sign out"
-              >
-                <LogoutIcon />
-              </NavRailButton>
-            </>
-          )
-          : null}
+        {isLoading ? (
+          <div class="w-8 h-8 bg-gray-700 rounded-full animate-pulse" />
+        ) : user ? (
+          <>
+            <NavRailLink
+              href="/settings"
+              active={activePage === "settings"}
+              title="Settings"
+            >
+              <GearIcon />
+            </NavRailLink>
+            <div
+              class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white text-xs font-medium my-1"
+              title={user.email}
+            >
+              {user.email[0].toUpperCase()}
+            </div>
+            <NavRailButton
+              onClick={onLogout}
+              disabled={isLoggingOut}
+              title="Sign out"
+            >
+              <LogoutIcon />
+            </NavRailButton>
+          </>
+        ) : null}
       </div>
     </div>
   );
 }
 
-export function BottomNav(
-  { user, isLoading, onLogout, isLoggingOut, activePage }: NavRailProps,
-) {
+export function BottomNav({
+  user,
+  isLoading,
+  onLogout,
+  isLoggingOut,
+  activePage,
+}: NavRailProps) {
   if (!isLoading && !user) return null;
 
   const item = (active: boolean) =>
@@ -189,9 +209,10 @@ export function BottomNav(
         <AssetsIcon />
         <span class="text-[10px]">Assets</span>
       </a>
-      {isLoading
-        ? <div class="w-8 h-8 bg-gray-700 rounded-full animate-pulse" />
-        : user && (
+      {isLoading ? (
+        <div class="w-8 h-8 bg-gray-700 rounded-full animate-pulse" />
+      ) : (
+        user && (
           <>
             <a href="/settings" class={item(activePage === "settings")}>
               <GearIcon />
@@ -207,7 +228,8 @@ export function BottomNav(
               <span class="text-[10px]">Logout</span>
             </button>
           </>
-        )}
+        )
+      )}
     </nav>
   );
 }
