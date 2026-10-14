@@ -84,40 +84,40 @@ export default function ApiKeysSection() {
         </Button>
       </form>
 
-      {isLoading
-        ? <p class="text-sm text-gray-500">Loading keys...</p>
-        : (
-          <ul class="divide-y divide-gray-200 border rounded-md">
-            {keys && keys.length === 0 && (
-              <li class="px-4 py-3 text-sm text-gray-400">No API keys yet.</li>
-            )}
-            {keys?.map((key) => (
-              <li
-                key={key.id}
-                class="flex items-center justify-between px-4 py-3"
+      {isLoading ? (
+        <p class="text-sm text-gray-500">Loading keys...</p>
+      ) : (
+        <ul class="divide-y divide-gray-200 border rounded-md">
+          {keys && keys.length === 0 && (
+            <li class="px-4 py-3 text-sm text-gray-400">No API keys yet.</li>
+          )}
+          {keys?.map((key) => (
+            <li
+              key={key.id}
+              class="flex items-center justify-between px-4 py-3"
+            >
+              <div>
+                <p class="text-sm font-medium text-gray-900">{key.label}</p>
+                <p class="text-xs text-gray-500">
+                  Created {new Date(key.createdAt).toLocaleDateString()}
+                  {key.lastUsedAt &&
+                    ` · Last used ${new Date(
+                      key.lastUsedAt,
+                    ).toLocaleDateString()}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="text-sm text-red-600 hover:text-red-800 disabled:opacity-50"
+                onClick={() => revokeMutation.mutate(key.id)}
+                disabled={revokeMutation.isPending}
               >
-                <div>
-                  <p class="text-sm font-medium text-gray-900">{key.label}</p>
-                  <p class="text-xs text-gray-500">
-                    Created {new Date(key.createdAt).toLocaleDateString()}
-                    {key.lastUsedAt &&
-                      ` · Last used ${
-                        new Date(key.lastUsedAt).toLocaleDateString()
-                      }`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="text-sm text-red-600 hover:text-red-800 disabled:opacity-50"
-                  onClick={() => revokeMutation.mutate(key.id)}
-                  disabled={revokeMutation.isPending}
-                >
-                  Revoke
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+                Revoke
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

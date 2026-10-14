@@ -12,9 +12,10 @@ interface Props {
 function ResetPasswordFormContent({ token }: Props) {
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [message, setMessage] = useState<
-    { text: string; type: "success" | "error" } | null
-  >(null);
+  const [message, setMessage] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
 
   const mutation = useResetPassword();
 

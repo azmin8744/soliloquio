@@ -1,8 +1,7 @@
 import type { APIRoute } from "astro";
 
 export const POST: APIRoute = async ({ request: req }) => {
-  const backend = process.env.BACKEND_BASE ||
-    "http://localhost:8000";
+  const backend = process.env.BACKEND_BASE || "http://localhost:8000";
   const cookieHeader = req.headers.get("Cookie");
   const headers: HeadersInit = {};
   if (cookieHeader) headers["Cookie"] = cookieHeader;
@@ -13,7 +12,7 @@ export const POST: APIRoute = async ({ request: req }) => {
     method: "POST",
     headers,
     body: req.body,
-    // @ts-ignore - duplex needed for streaming
+    // @ts-expect-error - duplex needed for streaming
     duplex: "half",
   });
 

@@ -15,11 +15,10 @@ function getRefreshToken(cookieHeader: string | null): string | null {
 }
 
 export const POST: APIRoute = async ({ request: req }) => {
-  const endpoint = process.env.GRAPHQL_ENDPOINT ||
-    "http://localhost:8000/graphql";
+  const endpoint =
+    process.env.GRAPHQL_ENDPOINT || "http://localhost:8000/graphql";
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    null;
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const cookieHeader = req.headers.get("Cookie");
   const refreshToken = getRefreshToken(cookieHeader);
 
@@ -29,7 +28,7 @@ export const POST: APIRoute = async ({ request: req }) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Cookie": cookieHeader || "",
+        Cookie: cookieHeader || "",
       },
       body: JSON.stringify({
         query: LOGOUT_MUTATION,

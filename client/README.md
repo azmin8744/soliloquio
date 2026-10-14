@@ -12,6 +12,8 @@ pnpm build           # Production build -> dist/
 pnpm preview         # Preview production build
 pnpm start           # Run built server (node dist/server/entry.mjs)
 pnpm check           # Type check (astro check)
+pnpm lint            # ESLint (lint:fix to autofix)
+pnpm format          # Prettier write (format:check in CI)
 pnpm test            # Unit tests (vitest)
 ```
 
@@ -21,12 +23,12 @@ Requires Node.js 24+ and pnpm (`corepack enable`).
 
 Read at runtime via `process.env` (not inlined at build).
 
-| Variable           | Default                         | Description                       |
-| ------------------ | ------------------------------- | --------------------------------- |
-| `PORT`             | 3000 (dev), 8000 (Docker)       | Server port                       |
-| `HOST`             | `localhost` (`0.0.0.0` Docker)  | Bind address (built server)       |
-| `GRAPHQL_ENDPOINT` | `http://localhost:8000/graphql` | Backend GraphQL URL               |
-| `BACKEND_BASE`     | `http://localhost:8000`         | Backend base for upload + assets  |
+| Variable           | Default                         | Description                      |
+| ------------------ | ------------------------------- | -------------------------------- |
+| `PORT`             | 3000 (dev), 8000 (Docker)       | Server port                      |
+| `HOST`             | `localhost` (`0.0.0.0` Docker)  | Bind address (built server)      |
+| `GRAPHQL_ENDPOINT` | `http://localhost:8000/graphql` | Backend GraphQL URL              |
+| `BACKEND_BASE`     | `http://localhost:8000`         | Backend base for upload + assets |
 
 ## Architecture
 
@@ -138,3 +140,4 @@ GraphQL client with cookie-based auth:
 | Data fetching | @tanstack/react-query 5       |
 | Styling       | Tailwind CSS 3 (PostCSS)      |
 | Tests         | Vitest 4                      |
+| Lint / format | ESLint 10 + Prettier 3        |

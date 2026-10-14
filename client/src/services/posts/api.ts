@@ -150,14 +150,17 @@ export async function deletePost(
   return data.deletePost;
 }
 
-export async function getPosts(
-  { after, first, sort, search }: {
-    after?: string;
-    first?: number;
-    sort?: PostSortParams;
-    search?: string;
-  } = {},
-): Promise<PostConnection> {
+export async function getPosts({
+  after,
+  first,
+  sort,
+  search,
+}: {
+  after?: string;
+  first?: number;
+  sort?: PostSortParams;
+  search?: string;
+} = {}): Promise<PostConnection> {
   const client = getGraphQLClient();
   const data = await client.request<{ posts: PostConnection }>(
     GET_POSTS_QUERY,

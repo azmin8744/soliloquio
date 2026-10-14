@@ -12,9 +12,10 @@ export default function UserSettingsFormContent() {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
-  const [message, setMessage] = useState<
-    { text: string; type: "success" | "error" } | null
-  >(null);
+  const [message, setMessage] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -86,8 +87,8 @@ export default function UserSettingsFormContent() {
               {resendMutation.isPending
                 ? "Sending..."
                 : resendMutation.isSuccess
-                ? "Sent!"
-                : "Resend email"}
+                  ? "Sent!"
+                  : "Resend email"}
             </button>
           </div>
         </div>

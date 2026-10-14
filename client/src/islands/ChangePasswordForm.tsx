@@ -9,9 +9,10 @@ function ChangePasswordFormContent() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [message, setMessage] = useState<
-    { text: string; type: "success" | "error" } | null
-  >(null);
+  const [message, setMessage] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
 
   const changePasswordMutation = useChangePassword();
 

@@ -89,7 +89,7 @@ Packages depend on each other in this order:
 
 ### Frontend
 
-Astro (SSR) + Preact islands, pnpm only. Verify with `cd client && pnpm check && pnpm test && pnpm build`.
+Astro (SSR) + Preact islands, pnpm only. Verify with `cd client && pnpm lint && pnpm format:check && pnpm check && pnpm test && pnpm build`.
 
 See @./client/README.md .
 

@@ -8,11 +8,12 @@ interface Props {
 
 const { title } = Astro.props;
 const { pathname } = Astro.url;
-const activePage = pathname === "/settings"
-  ? "settings"
-  : pathname === "/assets"
-  ? "assets"
-  : "posts";
+const activePage =
+  pathname === "/settings"
+    ? "settings"
+    : pathname === "/assets"
+      ? "assets"
+      : "posts";
 ---
 
 <BaseLayout title={title}>

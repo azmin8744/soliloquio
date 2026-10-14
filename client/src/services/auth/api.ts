@@ -3,7 +3,6 @@ import { getGraphQLClient } from "../../utils/graphql_client.ts";
 import {
   ApiKey,
   ChangePasswordInput,
-  CreateApiKeyResult,
   SignInInput,
   SignUpInput,
   UpdateUserInput,
@@ -235,11 +234,9 @@ export async function verifyEmail(token: string): Promise<UserMutationResult> {
 
 export async function resendVerificationEmail(): Promise<UserMutationResult> {
   const client = getGraphQLClient();
-  const data = await client.request<
-    { resendVerificationEmail: UserMutationResult }
-  >(
-    RESEND_VERIFICATION_MUTATION,
-  );
+  const data = await client.request<{
+    resendVerificationEmail: UserMutationResult;
+  }>(RESEND_VERIFICATION_MUTATION);
   return data.resendVerificationEmail;
 }
 

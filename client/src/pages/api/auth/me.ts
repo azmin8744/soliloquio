@@ -13,11 +13,10 @@ const ME_QUERY = `
 `;
 
 export const GET: APIRoute = async ({ request: req }) => {
-  const endpoint = process.env.GRAPHQL_ENDPOINT ||
-    "http://localhost:8000/graphql";
+  const endpoint =
+    process.env.GRAPHQL_ENDPOINT || "http://localhost:8000/graphql";
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    null;
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const cookieHeader = req.headers.get("Cookie");
   if (!cookieHeader) {
     return new Response(JSON.stringify({ authenticated: false }), {
@@ -28,7 +27,7 @@ export const GET: APIRoute = async ({ request: req }) => {
 
   const meResponse = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Cookie": cookieHeader },
+    headers: { "Content-Type": "application/json", Cookie: cookieHeader },
     body: JSON.stringify({ query: ME_QUERY }),
   });
 

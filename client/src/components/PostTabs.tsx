@@ -42,24 +42,22 @@ interface PostTabsProps {
   class?: string;
 }
 
-export function PostTabs(
-  {
-    posts,
-    activePostId,
-    onSelectPost,
-    onNewPost,
-    isCreating,
-    onLoadMore,
-    hasNextPage,
-    isFetchingNextPage,
-    sort,
-    onSortChange,
-    search,
-    onSearchChange,
-    emailVerified,
-    class: extraClass,
-  }: PostTabsProps,
-) {
+export function PostTabs({
+  posts,
+  activePostId,
+  onSelectPost,
+  onNewPost,
+  isCreating,
+  onLoadMore,
+  hasNextPage,
+  isFetchingNextPage,
+  sort,
+  onSortChange,
+  search,
+  onSearchChange,
+  emailVerified,
+  class: extraClass,
+}: PostTabsProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState(search);
@@ -111,9 +109,9 @@ export function PostTabs(
         <button
           onClick={onNewPost}
           disabled={isCreating || !emailVerified}
-          title={!emailVerified
-            ? "Verify your email to create posts"
-            : undefined}
+          title={
+            !emailVerified ? "Verify your email to create posts" : undefined
+          }
           class="w-full px-3 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 transition-colors"
         >
           {isCreating ? "Creating..." : "+ New Post"}
@@ -151,7 +149,9 @@ export function PostTabs(
             class="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-md bg-white text-gray-600 focus:outline-none focus:ring-1 focus:ring-indigo-400"
           >
             {SORT_OPTIONS.map((opt, i) => (
-              <option key={i} value={i}>{opt.label}</option>
+              <option key={i} value={i}>
+                {opt.label}
+              </option>
             ))}
           </select>
         )}
@@ -159,13 +159,10 @@ export function PostTabs(
 
       {/* Post list */}
       <div ref={scrollRef} class="flex-1 overflow-y-auto">
-        {posts.length === 0
-          ? (
-            <p class="text-sm text-gray-400 p-4 text-center">
-              No posts yet
-            </p>
-          )
-          : posts.map((post) => (
+        {posts.length === 0 ? (
+          <p class="text-sm text-gray-400 p-4 text-center">No posts yet</p>
+        ) : (
+          posts.map((post) => (
             <button
               key={post.id}
               onClick={() => onSelectPost(post.id)}
@@ -195,7 +192,8 @@ export function PostTabs(
                 )}
               </div>
             </button>
-          ))}
+          ))
+        )}
 
         {/* Sentinel for infinite scroll */}
         <div ref={sentinelRef} class="h-1" />
