@@ -47,6 +47,7 @@ describe("parsePage", () => {
     ["-3", 1],
     ["2", 2],
     ["7x", 7],
+    ["99999999999", 2147483647],
   ])("%s -> %i", (raw, want) => {
     expect(parsePage(raw)).toBe(want);
   });
@@ -115,7 +116,16 @@ describe("getPost", () => {
     expect(post?.slug).toBe("s");
   });
 
+  test("missing api key throws before fetch", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "");
+    const fetchFn = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchFn);
+    await expect(getPost("x")).rejects.toThrow("PUBLIC_API_KEY is not set");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   test("null post -> null", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "slq_test");
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>().mockResolvedValue(
@@ -126,6 +136,7 @@ describe("getPost", () => {
   });
 
   test("graphql errors throw", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "slq_test");
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>().mockResolvedValue(

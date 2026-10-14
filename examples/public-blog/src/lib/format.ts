@@ -1,9 +1,12 @@
 import type { PublicPost } from "@/lib/types.ts";
 
-// ?page=N -> int >= 1; missing/garbage -> 1
+// graphql Int is 32-bit; larger -> backend error -> 500
+const MAX_PAGE = 2147483647;
+
+// ?page=N -> int in 1..MAX_PAGE; missing/garbage -> 1
 export function parsePage(raw: string | null): number {
   const n = parseInt(raw ?? "", 10);
-  return Number.isNaN(n) ? 1 : Math.max(1, n);
+  return Number.isNaN(n) ? 1 : Math.min(MAX_PAGE, Math.max(1, n));
 }
 
 export function formatDate(iso: string | null): string {

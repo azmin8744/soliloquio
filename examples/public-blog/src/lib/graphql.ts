@@ -5,6 +5,7 @@ export async function request<T>(
   variables?: Record<string, unknown>,
 ): Promise<T> {
   const { apiUrl, apiKey } = env();
+  if (!apiKey) throw new Error("PUBLIC_API_KEY is not set");
   const response = await fetch(apiUrl, {
     method: "POST",
     headers: {
