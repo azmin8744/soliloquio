@@ -3,7 +3,7 @@
 ## 1. System Overview
 
 - **Name:** Soliloquio (Authentic CMS)
-- **Framework:** Fresh (Deno)
+- **Framework:** Astro (SSR, @astrojs/preact, Node adapter)
 - **Data Layer:** GraphQL via a BFF handler (`/api/graphql`)
 - **State Management:** Preact Signals (Global and Island-level)
 - **Authentication:** Email/Password via JWT and Refresh Tokens

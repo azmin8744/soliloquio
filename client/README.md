@@ -1,25 +1,32 @@
 # Soliloquio Client
 
-Deno/Fresh frontend with Preact, React Query, and Tailwind CSS.
+Astro (SSR, Node adapter) frontend with Preact islands, React Query, and
+Tailwind CSS.
 
 ## Development Commands
 
 ```bash
-deno task start      # Dev server with hot reload
-deno task build      # Production build
-deno task preview    # Preview production build
-deno task check      # Lint + type check
-deno task manifest   # Regenerate fresh.gen.ts
+pnpm install         # Install deps
+pnpm dev             # Dev server with hot reload (PORT, default 3000)
+pnpm build           # Production build -> dist/
+pnpm preview         # Preview production build
+pnpm start           # Run built server (node dist/server/entry.mjs)
+pnpm check           # Type check (astro check)
+pnpm test            # Unit tests (vitest)
 ```
 
-Requires Deno: https://deno.land/manual/getting_started/installation
+Requires Node.js 24+ and pnpm (`corepack enable`).
 
 ## Environment Variables
 
-| Variable           | Default                         | Description         |
-| ------------------ | ------------------------------- | ------------------- |
-| `PORT`             | 3000                            | Dev server port     |
-| `GRAPHQL_ENDPOINT` | `http://localhost:8000/graphql` | Backend GraphQL URL |
+Read at runtime via `process.env` (not inlined at build).
+
+| Variable           | Default                         | Description                       |
+| ------------------ | ------------------------------- | --------------------------------- |
+| `PORT`             | 3000 (dev), 8000 (Docker)       | Server port                       |
+| `HOST`             | `localhost` (`0.0.0.0` Docker)  | Bind address (built server)       |
+| `GRAPHQL_ENDPOINT` | `http://localhost:8000/graphql` | Backend GraphQL URL               |
+| `BACKEND_BASE`     | `http://localhost:8000`         | Backend base for upload + assets  |
 
 ## Architecture
 
@@ -27,35 +34,40 @@ Requires Deno: https://deno.land/manual/getting_started/installation
 
 ```
 client/
-├── routes/           # File-based routing (SSR pages)
-│   ├── _app.tsx      # Root layout
-│   ├── index.tsx     # Home (posts list)
-│   ├── api/          # BFF endpoints
-│   │   ├── graphql.ts    # GraphQL proxy with auth
-│   │   └── auth/         # Auth endpoints (me, logout, refresh)
-│   ├── auth/         # signin, signup, change_password
-│   └── posts/        # new, [id], [id]/edit
-├── islands/          # Hydrated interactive components
-├── components/       # Pure presentational components
-├── services/         # API layer (auth/, posts/)
-│   └── {domain}/
-│       ├── api.ts    # GraphQL operations
-│       ├── hooks.ts  # React Query hooks
-│       ├── keys.ts   # Query key factory
-│       └── types.ts  # TypeScript interfaces
-├── domains/          # Shared type definitions
-├── utils/            # graphql_client, query_client
-└── static/           # Static assets + Tailwind entry
+├── src/
+│   ├── pages/            # File-based routing (SSR)
+│   │   ├── index.ts      # Redirect -> /posts
+│   │   ├── posts.astro, settings.astro, 404.astro
+│   │   ├── auth/         # signin, signup, forgot/reset/change password, verify_email
+│   │   ├── assets/       # index.astro (library), [...path].ts (image proxy)
+│   │   └── api/          # BFF endpoints
+│   │       ├── graphql.ts    # GraphQL proxy with auth
+│   │       ├── upload.ts     # Streaming multipart upload proxy
+│   │       └── auth/         # me, logout, refresh
+│   ├── layouts/          # BaseLayout (html shell), AppLayout (+ nav rail)
+│   ├── islands/          # Hydrated interactive components (client:load)
+│   ├── components/       # Presentational components
+│   ├── services/         # API layer (auth/, posts/, assets/)
+│   │   └── {domain}/
+│   │       ├── api.ts    # GraphQL operations
+│   │       ├── hooks.ts  # React Query hooks
+│   │       ├── keys.ts   # Query key factory
+│   │       └── types.ts  # TypeScript interfaces
+│   ├── domains/          # Shared type definitions
+│   ├── utils/            # graphql_client, query_client, signals, logger
+│   └── styles/           # Tailwind entry (global.css)
+├── tests/                # BFF endpoint tests (vitest)
+└── public/               # Static assets
 ```
 
 ### Component Hierarchy
 
 ```
-Routes (SSR) → Islands (Hydrated) → Components (Presentational)
+Pages/Layouts (.astro, SSR) → Islands (Hydrated) → Components (Presentational)
 ```
 
-- **Routes**: Server-rendered pages, minimal interactivity
-- **Islands**: Client-hydrated components wrapped in `QueryProvider`
+- **Pages**: Server-rendered `.astro` pages, no client JS
+- **Islands**: Client-hydrated components, each wrapped in `QueryClientProvider`
 - **Components**: Reusable UI elements (Button, Input, Card)
 
 ### State Management
@@ -121,8 +133,8 @@ GraphQL client with cookie-based auth:
 
 | Purpose       | Package                       |
 | ------------- | ----------------------------- |
-| Framework     | Fresh 1.7.3                   |
-| UI            | Preact 10.22.0                |
-| Data fetching | @tanstack/react-query 5.17.15 |
-| GraphQL       | graphql-request 6.1.0         |
-| Styling       | Tailwind CSS 3.4.1            |
+| Framework     | Astro 7 + @astrojs/node       |
+| UI            | Preact 10 + @preact/signals 2 |
+| Data fetching | @tanstack/react-query 5       |
+| Styling       | Tailwind CSS 3 (PostCSS)      |
+| Tests         | Vitest 4                      |
