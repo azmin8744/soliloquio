@@ -1,52 +1,122 @@
 # Soliloquio Public Blog — Starter Template
 
-A minimal read-only blog frontend for [Soliloquio](../../README.md)'s public API. Fork this and customize it for your own blog.
+Minimal read-only blog frontend for the Soliloquio public API. Fork it and
+customize.
+
+Astro (SSR, `@astrojs/node` standalone) + Tailwind CSS. Pure `.astro`
+components: zero client-side JavaScript.
 
 ## Prerequisites
 
-- [Deno](https://deno.land/manual/getting_started/installation)
-- A running Soliloquio backend
-- An API key created from the Soliloquio admin UI (Settings → API Keys)
+- Node.js 24+ and pnpm (`corepack enable`)
+- Running Soliloquio backend
+- API key from the admin UI (Settings → API Keys)
 
 ## Setup
 
 ```bash
-cp .env.example .env
-# edit .env: set PUBLIC_API_URL, PUBLIC_API_KEY, SITE_TITLE
-deno task start
+cp .env.example .env   # edit PUBLIC_API_URL, PUBLIC_API_KEY, SITE_TITLE
+pnpm install
+pnpm dev               # http://localhost:3000
 ```
-
-Open http://localhost:3000.
-
-## Env vars
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `PUBLIC_API_URL` | yes | — | Backend `/public` endpoint, e.g. `https://example.com/public` |
-| `PUBLIC_API_KEY` | yes | — | API key from the admin UI (`slq_...`) |
-| `SITE_TITLE` | yes | — | Blog title shown in `<title>` and OG tags |
-| `SITE_URL` | no | — | Canonical base URL, used for `og:url` |
-| `POSTS_PER_PAGE` | no | `10` | Posts per page (max 100) |
-| `PORT` | no | `3000` | Dev server port |
 
 ## Commands
 
 ```bash
-deno task start    # dev server with hot reload
-deno task build    # production build
-deno task preview  # preview production build
-deno task check    # lint + type check
+pnpm dev       # dev server (loads .env)
+pnpm build     # production build -> dist/
+pnpm preview   # preview production build (loads .env)
+pnpm start     # run built server (loads .env if present)
+pnpm check     # type check (astro check)
+pnpm test      # unit tests (vitest)
 ```
+
+## Environment Variables
+
+Read at **runtime** via `process.env` on each request, never at build time.
+
+| Variable         | Required | Default                        | Notes                         |
+| ---------------- | -------- | ------------------------------ | ----------------------------- |
+| `PUBLIC_API_URL` | yes      | `http://localhost:8000/public` | public GraphQL endpoint       |
+| `PUBLIC_API_KEY` | yes      | —                              | `slq_...`                     |
+| `SITE_TITLE`     | yes      | `Blog`                         | `<title>`, OG tags, footer    |
+| `SITE_URL`       | no       | —                              | `og:url` base                 |
+| `POSTS_PER_PAGE` | no       | `10`                           | clamped to 1..100             |
+| `PORT`           | no       | `3000`                         | server port                   |
+| `HOST`           | no       | `localhost` (`0.0.0.0` Docker) | bind address (built server)   |
+
+> **Keep the API key server-side.** Despite the `PUBLIC_` prefix (kept for
+> compatibility), these are secrets. Never read them via `import.meta.env`:
+> Astro/Vite inlines `PUBLIC_*` into bundles. `astro.config.mjs` also sets
+> `vite.envPrefix` to an unused prefix so no `PUBLIC_*` value from `.env` or
+> the shell is baked into `dist/` at build.
+
+## Routes
+
+| Path            | Description                                      |
+| --------------- | ------------------------------------------------ |
+| `/?page=N`      | post list, paginated                             |
+| `/posts/[slug]` | post by slug; a UUID param looks up by id        |
+| anything else   | 404 page (real 404 status)                       |
+
+Posts without a slug link to `/posts/<id>`.
 
 ## Customization
 
-- **List layout**: edit `components/PostCard.tsx`
-- **Post layout**: edit `routes/posts/[slug].tsx`; content is rendered into `<div class="prose">` — customize via [Tailwind typography](https://tailwindcss.com/docs/typography-plugin) in `tailwind.config.ts`
-- **Site title**: edit `components/SiteTitle.tsx`
-- **Pagination**: edit `components/Pagination.tsx`
+- List item: `src/components/PostCard.astro`
+- Post page: `src/pages/posts/[slug].astro`. Content renders inside
+  `<div class="prose">`; tweak via Tailwind Typography in
+  `tailwind.config.ts`
+- Site title: `src/components/SiteTitle.astro`
+- Pagination: `src/components/Pagination.astro`
+- Data access: `src/lib/posts.ts` (pure functions, reusable from
+  `getStaticPaths`)
+
+### Post HTML is trusted
+
+`post.content` is HTML the backend renders from the author's Markdown
+(pulldown-cmark, **no sanitization** — raw HTML in Markdown passes through).
+It's injected with `set:html`. That's fine when you trust your authors. If
+not, sanitize before rendering (e.g. `sanitize-html`).
+
+## Docker
+
+```bash
+docker build -t public-blog .
+docker run --rm -p 3000:3000 \
+  -e PUBLIC_API_URL=http://host.docker.internal:8000/public \
+  -e PUBLIC_API_KEY=slq_... \
+  -e SITE_TITLE="My Blog" \
+  public-blog
+```
+
+`.env` is excluded from the image; pass config at run time.
 
 ## Deployment
 
-This is a standard Fresh app. Deploy to [Deno Deploy](https://deno.com/deploy) or run with Docker.
+Standard Node server: `pnpm build && pnpm start` on any Node 24 host, or the
+Docker image. For other hosts (Vercel, Cloudflare, Netlify) swap the adapter
+in `astro.config.mjs` — see the
+[Astro adapter docs](https://docs.astro.build/en/guides/on-demand-rendering/).
 
-For Docker, use the same pattern as `client/Dockerfile` in the main repo, swapping the app directory.
+## Static Site (SSG) Guide
+
+Default is SSR: new posts show immediately, the API key stays on the server.
+To pre-render to static HTML instead:
+
+1. `astro.config.mjs`: remove `output: "server"` and the adapter (static is
+   Astro's default).
+2. Env is then read **at build time** (still via `process.env`, run
+   `node --env-file=.env ./node_modules/astro/bin/astro.mjs build`). The key
+   stays out of the output HTML as long as you don't render it.
+3. `src/pages/posts/[slug].astro`: export `getStaticPaths()` that pages
+   through `getPosts()` and returns `{ params: { slug: post.slug || post.id } }`
+   per post; drop the `return new Response(null, { status: 404 })` branch.
+4. Query params don't exist at build time, so switch pagination to paths:
+   add `src/pages/page/[page].astro` with `getStaticPaths()` returning
+   `1..totalPages`, read `Astro.params.page`, and change the links in
+   `Pagination.astro` from `/?page=N` to `/page/N`.
+5. Rebuild + redeploy on publish (e.g. CI job triggered by a webhook).
+
+Mixed: keep SSR and add `export const prerender = true` to individual pages
+that don't depend on request data.
