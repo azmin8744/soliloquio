@@ -9,5 +9,8 @@ export default defineConfig({
   integrations: [preact({ compat: true })],
   // dev/preview port; standalone server reads PORT/HOST at runtime
   server: { port: Number(process.env.PORT) || 3000 },
+  // off: default check 403s same-origin uploads over plain http (no
+  // Sec-Fetch-Site). Fresh parity; csrf relies on SameSite=Lax cookies
+  security: { checkOrigin: false },
   vite: { ssr: { noExternal: ["@tanstack/react-query"] } },
 });
