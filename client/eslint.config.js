@@ -22,7 +22,7 @@ export default tseslint.config(
   {
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
-      // allow `_` prefix for intentionally unused (deno lint convention)
+      // allow `_` prefix for intentionally unused bindings
       "@typescript-eslint/no-unused-vars": [
         "error",
         {
