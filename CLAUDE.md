@@ -89,6 +89,8 @@ Packages depend on each other in this order:
 
 ### Frontend
 
+Astro (SSR) + Preact islands, pnpm only. Verify with `cd client && pnpm check && pnpm test && pnpm build`.
+
 See @./client/README.md .
 
 When making changes, ensure dependencies are updated in the correct order and that the workspace builds successfully with `cargo build`.

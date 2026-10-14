@@ -16,7 +16,7 @@ Write and publish posts in markdown. Expose them through a public API so any fro
 
 ## Quick start
 
-**Prerequisites:** [Rust](https://rustup.rs), [Docker](https://docs.docker.com/get-docker/), [Deno](https://deno.land/manual/getting_started/installation)
+**Prerequisites:** [Rust](https://rustup.rs), [Docker](https://docs.docker.com/get-docker/), [Node.js 24+](https://nodejs.org) with pnpm (`corepack enable`)
 
 ```sh
 # 1. Start PostgreSQL + MailCatcher
@@ -33,7 +33,7 @@ make reset_database
 cargo run
 
 # 5. Start the frontend (http://localhost:3000)
-cd client && deno task start
+cd client && pnpm install && pnpm dev
 ```
 
 GraphiQL IDE is available at http://localhost:8000.
@@ -120,7 +120,7 @@ Required for email verification and password reset.
 
 **Backend:** Rust workspace — `models` (SeaORM entities) → `services` (auth, email, assets) → `graphql` (async-graphql schema) → `main` (Actix-web server).
 
-**Frontend:** Deno/Fresh with Preact, React Query, and Tailwind CSS. Uses a BFF pattern — all GraphQL calls go through `/api/graphql` so auth cookies stay server-side. See [`client/README.md`](client/README.md).
+**Frontend:** Astro (SSR) with Preact islands, React Query, and Tailwind CSS. Uses a BFF pattern — all GraphQL calls go through `/api/graphql` so auth cookies stay server-side. See [`client/README.md`](client/README.md).
 
 ### Endpoints
 

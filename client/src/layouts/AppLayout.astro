@@ -1,0 +1,25 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import NavRailIsland from "@/islands/NavRailIsland.tsx";
+
+interface Props {
+  title?: string;
+}
+
+const { title } = Astro.props;
+const { pathname } = Astro.url;
+const activePage = pathname === "/settings"
+  ? "settings"
+  : pathname === "/assets"
+  ? "assets"
+  : "posts";
+---
+
+<BaseLayout title={title}>
+  <div class="h-screen flex bg-gray-50">
+    <NavRailIsland client:load activePage={activePage} />
+    <div class="flex-1 min-h-0 flex flex-col overflow-hidden pb-14 md:pb-0">
+      <slot />
+    </div>
+  </div>
+</BaseLayout>

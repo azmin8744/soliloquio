@@ -1,2 +1,2 @@
 backend: bacon run --headless 
-frontend: cd client && PORT=3000 deno task start
+frontend: cd client && PORT=3000 pnpm dev
