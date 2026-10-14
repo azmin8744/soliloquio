@@ -35,15 +35,15 @@ pnpm test      # unit tests (vitest)
 
 Read at **runtime** via `process.env` on each request, never at build time.
 
-| Variable         | Required | Default                        | Notes                         |
-| ---------------- | -------- | ------------------------------ | ----------------------------- |
-| `PUBLIC_API_URL` | yes      | `http://localhost:8000/public` | public GraphQL endpoint       |
-| `PUBLIC_API_KEY` | yes      | —                              | `slq_...`                     |
-| `SITE_TITLE`     | yes      | `Blog`                         | `<title>`, OG tags, footer    |
-| `SITE_URL`       | no       | —                              | `og:url` base                 |
-| `POSTS_PER_PAGE` | no       | `10`                           | clamped to 1..100             |
-| `PORT`           | no       | `3000`                         | server port                   |
-| `HOST`           | no       | `localhost` (`0.0.0.0` Docker) | bind address (built server)   |
+| Variable         | Required | Default                        | Notes                       |
+| ---------------- | -------- | ------------------------------ | --------------------------- |
+| `PUBLIC_API_URL` | yes      | `http://localhost:8000/public` | public GraphQL endpoint     |
+| `PUBLIC_API_KEY` | yes      | —                              | `slq_...`                   |
+| `SITE_TITLE`     | yes      | `Blog`                         | `<title>`, OG tags, footer  |
+| `SITE_URL`       | no       | —                              | `og:url` base               |
+| `POSTS_PER_PAGE` | no       | `10`                           | clamped to 1..100           |
+| `PORT`           | no       | `3000`                         | server port                 |
+| `HOST`           | no       | `localhost` (`0.0.0.0` Docker) | bind address (built server) |
 
 > **Keep the API key server-side.** Despite the `PUBLIC_` prefix (kept for
 > compatibility), these are secrets. Never read them via `import.meta.env`:
@@ -53,11 +53,11 @@ Read at **runtime** via `process.env` on each request, never at build time.
 
 ## Routes
 
-| Path            | Description                                      |
-| --------------- | ------------------------------------------------ |
-| `/?page=N`      | post list, paginated                             |
-| `/posts/[slug]` | post by slug; a UUID param looks up by id        |
-| anything else   | 404 page (real 404 status)                       |
+| Path            | Description                               |
+| --------------- | ----------------------------------------- |
+| `/?page=N`      | post list, paginated                      |
+| `/posts/[slug]` | post by slug; a UUID param looks up by id |
+| anything else   | 404 page (real 404 status)                |
 
 Posts without a slug link to `/posts/<id>`.
 

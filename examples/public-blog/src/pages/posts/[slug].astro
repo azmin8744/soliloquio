@@ -10,44 +10,41 @@ const post = await getPost(Astro.params.slug ?? "");
 if (!post) return new Response(null, { status: 404 });
 
 const { siteTitle, siteUrl } = env();
-const postUrl = siteUrl && post.slug
-  ? `${siteUrl}/posts/${post.slug}`
-  : undefined;
+const postUrl =
+  siteUrl && post.slug ? `${siteUrl}/posts/${post.slug}` : undefined;
 ---
 
 <Base title={`${post.title} - ${siteTitle}`}>
   <Fragment slot="head">
     {post.description && <meta name="description" content={post.description} />}
     <meta property="og:title" content={post.title} />
-    {
-      post.description && (
-        <meta property="og:description" content={post.description} />
-      )
-    }
+    {post.description && (
+      <meta property="og:description" content={post.description} />
+    )}
     <meta property="og:type" content="article" />
     {postUrl && <meta property="og:url" content={postUrl} />}
-    {post.cover_image && <meta property="og:image" content={post.cover_image} />}
-    {
-      post.first_published_at && (
-        <meta
-          property="article:published_time"
-          content={post.first_published_at}
-        />
-      )
-    }
+    {post.cover_image && (
+      <meta property="og:image" content={post.cover_image} />
+    )}
+    {post.first_published_at && (
+      <meta
+        property="article:published_time"
+        content={post.first_published_at}
+      />
+    )}
   </Fragment>
   <main class="max-w-2xl mx-auto px-4 py-12">
-    <a href="/" class="text-sm text-gray-500 hover:text-gray-700">← All posts</a>
+    <a href="/" class="text-sm text-gray-500 hover:text-gray-700">
+      ← All posts
+    </a>
     <article class="mt-6">
-      {
-        post.cover_image && (
-          <img
-            src={post.cover_image}
-            alt={post.title}
-            class="w-full rounded-lg mb-8 object-cover max-h-80"
-          />
-        )
-      }
+      {post.cover_image && (
+        <img
+          src={post.cover_image}
+          alt={post.title}
+          class="w-full rounded-lg mb-8 object-cover max-h-80"
+        />
+      )}
       <p class="text-sm text-gray-500 mb-2">
         {formatDate(post.first_published_at)}
         {post.author.display_name && <span> · {post.author.display_name}</span>}

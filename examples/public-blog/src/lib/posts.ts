@@ -79,9 +79,10 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // uuid -> lookup by id, else by slug
-export function postLookupVars(
-  slugOrId: string,
-): { id?: string; slug?: string } {
+export function postLookupVars(slugOrId: string): {
+  id?: string;
+  slug?: string;
+} {
   return UUID_RE.test(slugOrId) ? { id: slugOrId } : { slug: slugOrId };
 }
 
@@ -89,10 +90,39 @@ export function postHref(post: { id: string; slug: string | null }): string {
   return `/posts/${post.slug || post.id}`;
 }
 
-// raw graphql response shapes, untyped
-type Raw = any;
+// raw graphql response shapes (camelCase)
+interface RawAuthor {
+  id?: string;
+  displayName?: string | null;
+  bio?: string | null;
+}
 
-function mapPrevNext(p: Raw): PrevNextPost | null {
+interface RawSummary {
+  id: string;
+  title: string;
+  slug?: string | null;
+  firstPublishedAt?: string | null;
+}
+
+interface RawPost extends RawSummary {
+  description?: string | null;
+  coverImage?: string | null;
+  content?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  author?: RawAuthor | null;
+  prevPost?: RawSummary | null;
+  nextPost?: RawSummary | null;
+}
+
+interface RawConnection {
+  pageInfo: PostConnection["pageInfo"];
+  nodes: RawPost[];
+  pageNumber?: number | null;
+  totalPages?: number | null;
+}
+
+function mapPrevNext(p: RawSummary | null | undefined): PrevNextPost | null {
   if (!p) return null;
   return {
     id: p.id,
@@ -102,7 +132,7 @@ function mapPrevNext(p: Raw): PrevNextPost | null {
   };
 }
 
-export function mapAuthor(a: Raw): PublicAuthor {
+export function mapAuthor(a: RawAuthor | null | undefined): PublicAuthor {
   return {
     id: a?.id ?? "",
     display_name: a?.displayName ?? null,
@@ -110,7 +140,7 @@ export function mapAuthor(a: Raw): PublicAuthor {
   };
 }
 
-export function mapPost(p: Raw, apiUrl: string): PublicPost {
+export function mapPost(p: RawPost, apiUrl: string): PublicPost {
   return {
     id: p.id,
     title: p.title,
@@ -127,24 +157,25 @@ export function mapPost(p: Raw, apiUrl: string): PublicPost {
   };
 }
 
-export async function getPosts(
-  { page, first }: { page?: number; first?: number } = {},
-): Promise<PostConnection> {
-  const data = await request<{ posts: Raw }>(GET_POSTS_QUERY, {
+export async function getPosts({
+  page,
+  first,
+}: { page?: number; first?: number } = {}): Promise<PostConnection> {
+  const data = await request<{ posts: RawConnection }>(GET_POSTS_QUERY, {
     page,
     first,
   });
   const { apiUrl } = env();
   return {
     pageInfo: data.posts.pageInfo,
-    nodes: data.posts.nodes.map((p: Raw) => mapPost(p, apiUrl)),
+    nodes: data.posts.nodes.map((p) => mapPost(p, apiUrl)),
     pageNumber: data.posts.pageNumber ?? null,
     totalPages: data.posts.totalPages ?? null,
   };
 }
 
 export async function getPost(slugOrId: string): Promise<PublicPost | null> {
-  const data = await request<{ post: Raw | null }>(
+  const data = await request<{ post: RawPost | null }>(
     GET_POST_QUERY,
     postLookupVars(slugOrId),
   );
@@ -152,6 +183,6 @@ export async function getPost(slugOrId: string): Promise<PublicPost | null> {
 }
 
 export async function getAuthor(): Promise<PublicAuthor> {
-  const data = await request<{ author: Raw }>(GET_AUTHOR_QUERY);
+  const data = await request<{ author: RawAuthor | null }>(GET_AUTHOR_QUERY);
   return mapAuthor(data.author);
 }

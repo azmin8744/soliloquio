@@ -14,33 +14,31 @@ const btn =
   "px-4 py-2 rounded-md border border-gray-300 text-sm text-gray-700 hover:bg-gray-50";
 ---
 
-{
-  (hasPrev || hasNext) && (
-    <nav class="mt-10 flex items-center justify-between gap-4 border-t border-gray-200 pt-6">
-      <div class="flex-1">
-        {hasPrev && (
-          <a
-            href={currentPage === 2 ? "/" : `/?page=${currentPage - 1}`}
-            class={btn}
-          >
-            ← Previous
-          </a>
-        )}
-      </div>
-      <div class="flex-1 text-center">
-        <span class="text-sm text-gray-500">
-          {totalPages != null
-            ? `Page ${currentPage} of ${totalPages}`
-            : `Page ${currentPage}`}
-        </span>
-      </div>
-      <div class="flex-1 flex justify-end">
-        {hasNext && (
-          <a href={`/?page=${currentPage + 1}`} class={btn}>
-            Next →
-          </a>
-        )}
-      </div>
-    </nav>
-  )
-}
+{(hasPrev || hasNext) && (
+  <nav class="mt-10 flex items-center justify-between gap-4 border-t border-gray-200 pt-6">
+    <div class="flex-1">
+      {hasPrev && (
+        <a
+          href={currentPage === 2 ? "/" : `/?page=${currentPage - 1}`}
+          class={btn}
+        >
+          ← Previous
+        </a>
+      )}
+    </div>
+    <div class="flex-1 text-center">
+      <span class="text-sm text-gray-500">
+        {totalPages != null
+          ? `Page ${currentPage} of ${totalPages}`
+          : `Page ${currentPage}`}
+      </span>
+    </div>
+    <div class="flex-1 flex justify-end">
+      {hasNext && (
+        <a href={`/?page=${currentPage + 1}`} class={btn}>
+          Next →
+        </a>
+      )}
+    </div>
+  </nav>
+)}

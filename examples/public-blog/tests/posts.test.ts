@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import {
-  getPost,
-  mapPost,
-  postHref,
-  postLookupVars,
-} from "@/lib/posts.ts";
+import { getPost, mapPost, postHref, postLookupVars } from "@/lib/posts.ts";
 import { resolveAssetUrl } from "@/lib/graphql.ts";
 import { parsePage } from "@/lib/format.ts";
 import { env } from "@/lib/env.ts";
@@ -59,9 +54,7 @@ describe("resolveAssetUrl", () => {
   });
 
   test("absolute passthrough", () => {
-    expect(resolveAssetUrl("https://cdn/x.png", API)).toBe(
-      "https://cdn/x.png",
-    );
+    expect(resolveAssetUrl("https://cdn/x.png", API)).toBe("https://cdn/x.png");
   });
 
   test("relative -> api origin", () => {
@@ -73,14 +66,17 @@ describe("resolveAssetUrl", () => {
 
 describe("mapPost", () => {
   test("camel -> snake, nulls defaulted", () => {
-    const post = mapPost({
-      id: UUID,
-      title: "T",
-      coverImage: "/uploads/c.png",
-      firstPublishedAt: "2026-01-02T03:04:05",
-      author: { displayName: "Ann" },
-      nextPost: { id: "n", title: "N", firstPublishedAt: null },
-    }, API);
+    const post = mapPost(
+      {
+        id: UUID,
+        title: "T",
+        coverImage: "/uploads/c.png",
+        firstPublishedAt: "2026-01-02T03:04:05",
+        author: { displayName: "Ann" },
+        nextPost: { id: "n", title: "N", firstPublishedAt: null },
+      },
+      API,
+    );
     expect(post).toEqual({
       id: UUID,
       title: "T",
@@ -102,9 +98,11 @@ describe("getPost", () => {
   test("sends api key + slug var, maps result", async () => {
     vi.stubEnv("PUBLIC_API_URL", API);
     vi.stubEnv("PUBLIC_API_KEY", "slq_test");
-    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({ data: { post: { id: UUID, title: "T", slug: "s" } } }),
-    );
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ data: { post: { id: UUID, title: "T", slug: "s" } } }),
+      );
     vi.stubGlobal("fetch", fetchFn);
 
     const post = await getPost("s");
@@ -128,9 +126,9 @@ describe("getPost", () => {
     vi.stubEnv("PUBLIC_API_KEY", "slq_test");
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(
-        Response.json({ data: { post: null } }),
-      ),
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json({ data: { post: null } })),
     );
     expect(await getPost(UUID)).toBeNull();
   });
@@ -139,9 +137,9 @@ describe("getPost", () => {
     vi.stubEnv("PUBLIC_API_KEY", "slq_test");
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(
-        Response.json({ errors: [{ message: "boom" }] }),
-      ),
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json({ errors: [{ message: "boom" }] })),
     );
     await expect(getPost("x")).rejects.toThrow("boom");
   });
@@ -149,15 +147,14 @@ describe("getPost", () => {
 
 describe("env", () => {
   test("defaults", () => {
-    for (
-      const k of [
-        "PUBLIC_API_URL",
-        "PUBLIC_API_KEY",
-        "SITE_TITLE",
-        "SITE_URL",
-        "POSTS_PER_PAGE",
-      ]
-    ) vi.stubEnv(k, "");
+    for (const k of [
+      "PUBLIC_API_URL",
+      "PUBLIC_API_KEY",
+      "SITE_TITLE",
+      "SITE_URL",
+      "POSTS_PER_PAGE",
+    ])
+      vi.stubEnv(k, "");
     expect(env()).toEqual({
       apiUrl: "http://localhost:8000/public",
       apiKey: "",

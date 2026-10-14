@@ -19,7 +19,11 @@ export function formatDate(iso: string | null): string {
 }
 
 export function excerpt(post: PublicPost): string {
-  const source = post.description ||
-    post.content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const source =
+    post.description ||
+    post.content
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   return source.length > 240 ? source.slice(0, 240).trimEnd() + "…" : source;
 }
