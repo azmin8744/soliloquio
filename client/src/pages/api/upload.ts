@@ -12,7 +12,7 @@ export const POST: APIRoute = async ({ request: req }) => {
     method: "POST",
     headers,
     body: req.body,
-    // @ts-ignore - duplex needed for streaming
+    // @ts-expect-error - duplex needed for streaming
     duplex: "half",
   });
 

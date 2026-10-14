@@ -3,7 +3,6 @@ import { getGraphQLClient } from "../../utils/graphql_client.ts";
 import {
   ApiKey,
   ChangePasswordInput,
-  CreateApiKeyResult,
   SignInInput,
   SignUpInput,
   UpdateUserInput,
