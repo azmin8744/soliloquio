@@ -26,7 +26,7 @@ function loadSort(): PostSortParams {
 }
 
 export const sortSignal = signal<PostSortParams>(
-  typeof localStorage !== "undefined" ? loadSort() : DEFAULT_SORT,
+  typeof window !== "undefined" ? loadSort() : DEFAULT_SORT,
 );
 
 export function setSort(sort: PostSortParams) {

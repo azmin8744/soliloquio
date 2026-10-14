@@ -4,8 +4,8 @@ import {
   useResendVerificationEmail,
   useUpdateUser,
 } from "../services/auth/hooks.ts";
-import { Button } from "../components/Button.tsx";
-import { Input } from "../components/Input.tsx";
+import { Button } from "./Button.tsx";
+import { Input } from "./Input.tsx";
 
 export default function UserSettingsFormContent() {
   const { data: user, isLoading } = useMe();

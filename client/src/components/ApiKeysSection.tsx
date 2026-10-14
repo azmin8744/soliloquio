@@ -4,7 +4,7 @@ import {
   useCreateApiKey,
   useRevokeApiKey,
 } from "../services/auth/hooks.ts";
-import { Button } from "../components/Button.tsx";
+import { Button } from "./Button.tsx";
 import { CreateApiKeyResult } from "../domains/users.ts";
 
 export default function ApiKeysSection() {

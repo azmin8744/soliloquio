@@ -1,6 +1,6 @@
 import { JSX } from "preact";
 
-interface InputProps extends JSX.HTMLAttributes<HTMLInputElement> {
+interface InputProps extends JSX.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   id: string;

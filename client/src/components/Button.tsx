@@ -1,7 +1,7 @@
 import { JSX } from "preact";
-import { IS_BROWSER } from "$fresh/runtime.ts";
+import { useEffect, useState } from "preact/hooks";
 
-interface ButtonProps extends JSX.HTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "danger";
   isLoading?: boolean;
 }
@@ -10,6 +10,10 @@ export function Button(
   { variant = "primary", isLoading, children, className, disabled, ...props }:
     ButtonProps,
 ) {
+  // disabled until hydrated (was Fresh IS_BROWSER); effect forces re-render
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const baseStyle =
     "px-4 py-2 rounded-md font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 
@@ -23,7 +27,7 @@ export function Button(
   return (
     <button
       {...props}
-      disabled={!IS_BROWSER || disabled || isLoading}
+      disabled={!mounted || disabled || isLoading}
       class={`${baseStyle} ${variants[variant]} ${className || ""}`}
     >
       {isLoading

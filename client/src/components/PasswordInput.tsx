@@ -2,7 +2,7 @@ import { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 interface PasswordInputProps
-  extends Omit<JSX.HTMLAttributes<HTMLInputElement>, "type"> {
+  extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "type"> {
   label?: string;
   error?: string;
   id: string;
