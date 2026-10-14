@@ -5,7 +5,8 @@
 .env.production.local
 .env.local
 
-# Fresh build directory
-_fresh/
+# Astro build output
+dist/
+.astro/
 # npm dependencies
 node_modules/

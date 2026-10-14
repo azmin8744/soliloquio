@@ -3,7 +3,7 @@ import typography from "@tailwindcss/typography";
 
 export default {
   content: [
-    "{routes,islands,components}/**/*.{ts,tsx,js,jsx}",
+    "./src/**/*.{astro,ts,tsx,js,jsx}",
   ],
   plugins: [typography],
 } satisfies Config;
