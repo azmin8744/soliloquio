@@ -87,6 +87,8 @@ check:frontend:
     - pnpm config set store-dir .pnpm-store
     - pnpm install --frozen-lockfile
   script:
+    - pnpm lint
+    - pnpm format:check
     - pnpm check
     - pnpm test
     - pnpm build
