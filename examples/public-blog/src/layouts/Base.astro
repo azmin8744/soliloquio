@@ -1,0 +1,25 @@
+---
+import "@/styles/global.css";
+import Footer from "@/components/Footer.astro";
+import { env } from "@/lib/env.ts";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const { siteTitle } = env();
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <slot name="head" />
+  </head>
+  <body class="bg-white text-gray-900">
+    <slot />
+    <Footer siteTitle={siteTitle} />
+  </body>
+</html>
