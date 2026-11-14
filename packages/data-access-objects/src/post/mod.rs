@@ -106,6 +106,31 @@ impl PostDao {
             .await
     }
 
+    pub async fn find_published_by_id(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        id: Uuid,
+    ) -> Result<Option<Model>, DbErr> {
+        Posts::find_by_id(id)
+            .filter(Column::UserId.eq(user_id))
+            .filter(Column::IsPublished.eq(true))
+            .one(db)
+            .await
+    }
+
+    pub async fn find_published_by_slug(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        slug: &str,
+    ) -> Result<Option<Model>, DbErr> {
+        Posts::find()
+            .filter(Column::UserId.eq(user_id))
+            .filter(Column::Slug.eq(slug))
+            .filter(Column::IsPublished.eq(true))
+            .one(db)
+            .await
+    }
+
     pub async fn find_prev_published(
         db: &DatabaseConnection,
         user_id: Uuid,

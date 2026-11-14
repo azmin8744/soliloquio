@@ -2095,7 +2095,6 @@ dependencies = [
  "services",
  "tokio",
  "tracing",
- "url",
  "uuid",
 ]
 
@@ -4336,12 +4335,14 @@ dependencies = [
  "lettre",
  "mockall",
  "models",
+ "repositories",
  "sea-orm",
  "serde",
  "serde_json",
  "sha2 0.11.0",
  "tokio",
  "tracing",
+ "url",
  "uuid",
 ]
 

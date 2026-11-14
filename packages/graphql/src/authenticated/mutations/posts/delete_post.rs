@@ -1,8 +1,9 @@
-use super::{DeletePostInput, PostMutation, PostMutationResult};
-use crate::errors::{AuthError, DbError};
+use super::{DeletePostInput, PostMutation, PostMutationResult, post_error_to_result};
+use crate::errors::AuthError;
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Result};
 use sea_orm::*;
+use services::posts;
 
 pub(super) async fn delete_post(
     mutation: &PostMutation,
@@ -17,19 +18,14 @@ pub(super) async fn delete_post(
             }));
         }
     };
-    if user.email_verified_at.is_none() {
-        return Ok(PostMutationResult::AuthError(AuthError {
-            message: "Email not verified".to_string(),
-        }));
-    }
 
     let db = ctx.data::<DatabaseConnection>().unwrap();
 
-    match repositories::PostRepository::delete_post(db, user.id, post.id).await {
+    match posts::delete(db, &user, post.id).await {
         Ok(id) => Ok(PostMutationResult::DeletedPost(
             crate::types::post::DeletedPost { id },
         )),
-        Err(e) => Ok(PostMutationResult::DbError(DbError { message: e })),
+        Err(e) => post_error_to_result(e),
     }
 }
 

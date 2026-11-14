@@ -112,6 +112,26 @@ impl PostRepository {
         })
     }
 
+    pub async fn get_published_post(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        id: Uuid,
+    ) -> Result<Option<Model>, String> {
+        PostDao::find_published_by_id(db, user_id, id)
+            .await
+            .map_err(|e| format!("Database error: {}", e))
+    }
+
+    pub async fn get_published_post_by_slug(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        slug: &str,
+    ) -> Result<Option<Model>, String> {
+        PostDao::find_published_by_slug(db, user_id, slug)
+            .await
+            .map_err(|e| format!("Database error: {}", e))
+    }
+
     pub async fn get_prev_published_post(
         db: &DatabaseConnection,
         user_id: Uuid,

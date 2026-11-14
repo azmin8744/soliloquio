@@ -3,6 +3,7 @@ use crate::types::post::{DeletedPost, Post as PostType};
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, InputObject, Object, Result, Union};
 use sea_orm::entity::prelude::Uuid;
+use services::posts::{PostError, PostInput};
 
 mod add_post;
 mod delete_post;
@@ -37,9 +38,45 @@ struct UpdatePostInput {
     cover_image: Option<String>,
 }
 
+impl From<AddPostInput> for PostInput {
+    fn from(i: AddPostInput) -> Self {
+        PostInput {
+            title: i.title,
+            content: i.content,
+            is_published: i.is_published,
+            description: i.description,
+            slug: i.slug,
+            cover_image: i.cover_image,
+        }
+    }
+}
+
+impl From<UpdatePostInput> for PostInput {
+    fn from(i: UpdatePostInput) -> Self {
+        PostInput {
+            title: i.title,
+            content: i.content,
+            is_published: i.is_published,
+            description: i.description,
+            slug: i.slug,
+            cover_image: i.cover_image,
+        }
+    }
+}
+
 #[derive(InputObject)]
 struct DeletePostInput {
     id: Uuid,
+}
+
+fn post_error_to_result(e: PostError) -> Result<PostMutationResult> {
+    match e {
+        PostError::EmailNotVerified => Ok(PostMutationResult::AuthError(AuthError {
+            message: e.to_string(),
+        })),
+        PostError::Validation(m) => Err(async_graphql::Error::new(m)),
+        PostError::Db(m) => Ok(PostMutationResult::DbError(DbError { message: m })),
+    }
 }
 
 fn model_to_post_type(p: &models::posts::Model) -> PostType {
