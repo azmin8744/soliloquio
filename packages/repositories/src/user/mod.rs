@@ -3,7 +3,7 @@ use data_access_objects::UserDao;
 use models::users::{ActiveModel, Model};
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
-use services::validation::ActiveModelValidator;
+use crate::validation::ActiveModelValidator;
 
 pub struct UserRepository;
 

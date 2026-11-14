@@ -3960,7 +3960,6 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
- "services",
  "tokio",
  "uuid",
 ]
