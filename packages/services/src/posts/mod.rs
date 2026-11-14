@@ -173,10 +173,9 @@ pub async fn search_published(
     user_id: Uuid,
     q: &str,
 ) -> Result<Vec<Model>, PostError> {
-    let posts = PostRepository::search_posts(db, user_id, q)
+    PostRepository::search_published_posts(db, user_id, q)
         .await
-        .map_err(PostError::Db)?;
-    Ok(posts.into_iter().filter(|p| p.is_published).collect())
+        .map_err(PostError::Db)
 }
 
 pub async fn get_published(

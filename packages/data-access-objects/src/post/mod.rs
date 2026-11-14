@@ -164,6 +164,24 @@ impl PostDao {
         user_id: Uuid,
         q: &str,
     ) -> Result<Vec<Model>, DbErr> {
+        Self::search_bm25_inner(db, user_id, q, false).await
+    }
+
+    pub async fn search_bm25_published(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        q: &str,
+    ) -> Result<Vec<Model>, DbErr> {
+        Self::search_bm25_inner(db, user_id, q, true).await
+    }
+
+    // filter in SQL so LIMIT applies to published rows only
+    async fn search_bm25_inner(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        q: &str,
+        published_only: bool,
+    ) -> Result<Vec<Model>, DbErr> {
         use sea_orm::{DbBackend, Statement};
         let stmt = Statement::from_sql_and_values(
             DbBackend::Postgres,
@@ -171,9 +189,10 @@ impl PostDao {
                     is_published, first_published_at, created_at, updated_at
              FROM posts
              WHERE (title ||| $1 or markdown_content ||| $1 or description ||| $1) AND user_id = $2
+               AND ($3 = false OR is_published = true)
              ORDER BY paradedb.score(id) DESC
              LIMIT 50",
-            [q.into(), user_id.into()],
+            [q.into(), user_id.into(), published_only.into()],
         );
         Posts::find().from_raw_sql(stmt).all(db).await
     }
