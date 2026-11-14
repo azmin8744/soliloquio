@@ -1,9 +1,9 @@
-use super::{AddPostInput, PostMutation, PostMutationResult, model_to_post_type};
-use crate::errors::{AuthError, DbError};
+use super::{AddPostInput, PostMutation, PostMutationResult, model_to_post_type, post_error_to_result};
+use crate::errors::AuthError;
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Result};
 use sea_orm::*;
-use url::Url;
+use services::posts::{self, PostError};
 
 pub(super) async fn add_post(
     mutation: &PostMutation,
@@ -18,54 +18,16 @@ pub(super) async fn add_post(
             }));
         }
     };
-    if user.email_verified_at.is_none() {
-        return Ok(PostMutationResult::AuthError(AuthError {
-            message: "Email not verified".to_string(),
-        }));
-    }
-
-    if new_post.title.len() > 500 {
-        return Err(async_graphql::Error::new("title must be 500 characters or fewer"));
-    }
-    if new_post.content.len() > 200_000 {
-        return Err(async_graphql::Error::new("content must be 200000 characters or fewer"));
-    }
-    if let Some(ref v) = new_post.description {
-        if v.len() > 500 {
-            return Err(async_graphql::Error::new("description must be 500 characters or fewer"));
-        }
-    }
-    if let Some(ref v) = new_post.slug {
-        if v.len() > 200 {
-            return Err(async_graphql::Error::new("slug must be 200 characters or fewer"));
-        }
-    }
-    if let Some(ref url) = new_post.cover_image {
-        if url.len() > 2000 {
-            return Err(async_graphql::Error::new("cover_image must be 2000 characters or fewer"));
-        }
-        Url::parse(url).map_err(|_| async_graphql::Error::new("cover_image must be a valid URL"))?;
-    }
 
     let db = ctx.data::<DatabaseConnection>().unwrap();
-    let is_published = new_post.is_published.unwrap_or(false);
 
-    match repositories::PostRepository::create_post(
-        db,
-        user.id,
-        new_post.title,
-        new_post.content,
-        is_published,
-        new_post.description,
-        new_post.slug,
-        new_post.cover_image,
-    )
-    .await
-    {
+    match posts::create(db, &user, new_post.into()).await {
         Ok(p) => Ok(PostMutationResult::ChangedPost(model_to_post_type(&p))),
         Err(e) => {
-            tracing::error!("failed to insert post");
-            Ok(PostMutationResult::DbError(DbError { message: e }))
+            if matches!(e, PostError::Db(_)) {
+                tracing::error!("failed to insert post");
+            }
+            Ok(post_error_to_result(e))
         }
     }
 }
@@ -91,5 +53,31 @@ mod tests {
         let data = res.data.into_json().unwrap();
 
         assert!(data["addPost"]["message"].as_str().is_some());
+    }
+
+    #[tokio::test]
+    async fn test_add_post_invalid_cover_image_returns_validation_error() {
+        use services::authentication::Token;
+        let db = setup_test_db().await;
+        let schema = create_test_schema(db.clone());
+        let email = generate_unique_email("add_validation");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let user = mark_email_verified(&db, user).await;
+
+        let query = r#"mutation {
+            addPost(newPost: { title: "Test", content: "c", coverImage: "not a url" }) {
+                __typename
+                ... on ValidationErrorType { message }
+            }
+        }"#;
+        let res = schema
+            .execute(Request::new(query).data(Token::new(create_access_token(&user))))
+            .await;
+        let data = res.data.into_json().unwrap();
+
+        assert_eq!(data["addPost"]["__typename"], "ValidationErrorType");
+        assert_eq!(data["addPost"]["message"], "cover_image must be a valid URL");
+
+        cleanup_test_user_by_email(&db, &email).await;
     }
 }

@@ -6,8 +6,9 @@ use async_graphql::connection::{Connection, Edge, EmptyFields};
 use async_graphql::{Context, Object, Result};
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
+use services::posts;
 
-impl From<PostSortBy> for repositories::PostSortBy {
+impl From<PostSortBy> for posts::PostSortBy {
     fn from(v: PostSortBy) -> Self {
         match v {
             PostSortBy::CreatedAt => Self::CreatedAt,
@@ -17,7 +18,7 @@ impl From<PostSortBy> for repositories::PostSortBy {
     }
 }
 
-impl From<SortDirection> for repositories::SortDirection {
+impl From<SortDirection> for posts::SortDirection {
     fn from(v: SortDirection) -> Self {
         match v {
             SortDirection::Asc => Self::Asc,
@@ -63,11 +64,11 @@ impl PostQueries {
 
         let search = search.as_deref().map(str::trim).filter(|s| !s.is_empty());
         if let Some(q) = search {
-            let posts = repositories::PostRepository::search_posts(db, user.id, q)
+            let found = posts::search(db, user.id, q)
                 .await
-                .map_err(|e| async_graphql::Error::new(e))?;
+                .map_err(|e| async_graphql::Error::new(e.to_string()))?;
             let mut connection = Connection::new(false, false);
-            for post in &posts {
+            for post in &found {
                 connection
                     .edges
                     .push(Edge::new(post.id.to_string(), model_to_post_type(post)));
@@ -78,7 +79,7 @@ impl PostQueries {
         let sort_by = sort_by.unwrap_or(PostSortBy::CreatedAt);
         let sort_dir = sort_direction.unwrap_or(SortDirection::Desc);
 
-        let result = repositories::PostRepository::get_posts(
+        let result = posts::list(
             db,
             user.id,
             after.as_deref(),
@@ -87,7 +88,7 @@ impl PostQueries {
             sort_dir.into(),
         )
         .await
-        .map_err(|e| async_graphql::Error::new(e))?;
+        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
 
         let mut connection = Connection::new(result.has_previous_page, result.has_next_page);
         for (post, cursor) in result.posts.iter().zip(result.cursors.iter()) {
@@ -104,9 +105,9 @@ impl PostQueries {
         let user = self.require_authenticate_as_user(ctx).await?;
         let db = ctx.data::<DatabaseConnection>().unwrap();
 
-        let post = repositories::PostRepository::get_post(db, user.id, id)
+        let post = posts::get(db, user.id, id)
             .await
-            .map_err(|e| AuthError { message: e })?;
+            .map_err(|e| AuthError { message: e.to_string() })?;
 
         Ok(post.map(|p| model_to_post_type(&p)))
     }

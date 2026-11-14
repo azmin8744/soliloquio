@@ -32,6 +32,9 @@ const ADD_POST_MUTATION = `
       ... on AuthError {
         message
       }
+      ... on ValidationErrorType {
+        message
+      }
     }
   }
 `;
@@ -57,6 +60,12 @@ const UPDATE_POST_MUTATION = `
       ... on AuthError {
         message
       }
+      ... on ValidationErrorType {
+        message
+      }
+      ... on NotFoundError {
+        message
+      }
     }
   }
 `;
@@ -71,6 +80,9 @@ const DELETE_POST_MUTATION = `
         message
       }
       ... on AuthError {
+        message
+      }
+      ... on NotFoundError {
         message
       }
     }

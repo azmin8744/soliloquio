@@ -1,9 +1,9 @@
-use super::{PostMutation, PostMutationResult, UpdatePostInput, model_to_post_type};
-use crate::errors::{AuthError, DbError};
+use super::{PostMutation, PostMutationResult, UpdatePostInput, model_to_post_type, post_error_to_result};
+use crate::errors::AuthError;
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Result};
 use sea_orm::*;
-use url::Url;
+use services::posts;
 
 pub(super) async fn update_post(
     mutation: &PostMutation,
@@ -18,57 +18,19 @@ pub(super) async fn update_post(
             }));
         }
     };
-    if user.email_verified_at.is_none() {
-        return Ok(PostMutationResult::AuthError(AuthError {
-            message: "Email not verified".to_string(),
-        }));
-    }
-
-    if post.title.len() > 500 {
-        return Err(async_graphql::Error::new("title must be 500 characters or fewer"));
-    }
-    if post.content.len() > 200_000 {
-        return Err(async_graphql::Error::new("content must be 200000 characters or fewer"));
-    }
-    if let Some(ref v) = post.description {
-        if v.len() > 500 {
-            return Err(async_graphql::Error::new("description must be 500 characters or fewer"));
-        }
-    }
-    if let Some(ref v) = post.slug {
-        if v.len() > 200 {
-            return Err(async_graphql::Error::new("slug must be 200 characters or fewer"));
-        }
-    }
-    if let Some(ref url) = post.cover_image {
-        if url.len() > 2000 {
-            return Err(async_graphql::Error::new("cover_image must be 2000 characters or fewer"));
-        }
-        Url::parse(url).map_err(|_| async_graphql::Error::new("cover_image must be a valid URL"))?;
-    }
 
     let db = ctx.data::<DatabaseConnection>().unwrap();
+    let id = post.id;
 
-    // Invalidate cache for this post
-    if let Ok(cache) = ctx.data::<crate::utilities::MarkdownCache>() {
-        cache.invalidate(&post.id);
-    }
-
-    match repositories::PostRepository::update_post(
-        db,
-        user.id,
-        post.id,
-        post.title,
-        post.content,
-        post.is_published,
-        post.description,
-        post.slug,
-        post.cover_image,
-    )
-    .await
-    {
-        Ok(p) => Ok(PostMutationResult::ChangedPost(model_to_post_type(&p))),
-        Err(e) => Ok(PostMutationResult::DbError(DbError { message: e })),
+    match posts::update(db, &user, id, post.into()).await {
+        Ok(p) => {
+            // invalidate only after successful update
+            if let Ok(cache) = ctx.data::<crate::utilities::MarkdownCache>() {
+                cache.invalidate(&id);
+            }
+            Ok(PostMutationResult::ChangedPost(model_to_post_type(&p)))
+        }
+        Err(e) => Ok(post_error_to_result(e)),
     }
 }
 
@@ -99,6 +61,55 @@ mod tests {
         let data = res.data.into_json().unwrap();
 
         assert!(data["updatePost"]["message"].as_str().is_some());
+
+        cleanup_test_user_by_email(&db, &email).await;
+    }
+
+    async fn run_update(db: &sea_orm::DatabaseConnection, token: String, id: String, title: &str) -> serde_json::Value {
+        use services::authentication::Token;
+        let schema = create_test_schema(db.clone());
+        let query = format!(
+            r#"mutation {{
+                updatePost(post: {{ id: "{id}", title: "{title}", content: "new" }}) {{
+                    __typename
+                    ... on ValidationErrorType {{ message }}
+                    ... on NotFoundError {{ message }}
+                    ... on Post {{ id }}
+                }}
+            }}"#
+        );
+        let res = schema.execute(Request::new(&query).data(Token::new(token))).await;
+        assert!(res.errors.is_empty(), "{:?}", res.errors);
+        res.data.into_json().unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_update_post_too_long_title_returns_validation_error() {
+        let db = setup_test_db().await;
+        let email = generate_unique_email("update_validation");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let user = mark_email_verified(&db, user).await;
+        let post = create_test_post(&db, user.id, "Title", "content", false).await;
+
+        let data = run_update(&db, create_access_token(&user), post.id.to_string(), &"a".repeat(501)).await;
+
+        assert_eq!(data["updatePost"]["__typename"], "ValidationErrorType");
+        assert_eq!(data["updatePost"]["message"], "title must be 500 characters or fewer");
+
+        cleanup_test_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn test_update_post_unknown_id_returns_not_found() {
+        let db = setup_test_db().await;
+        let email = generate_unique_email("update_not_found");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let user = mark_email_verified(&db, user).await;
+
+        let data = run_update(&db, create_access_token(&user), uuid::Uuid::new_v4().to_string(), "New").await;
+
+        assert_eq!(data["updatePost"]["__typename"], "NotFoundError");
+        assert_eq!(data["updatePost"]["message"], "Post not found");
 
         cleanup_test_user_by_email(&db, &email).await;
     }

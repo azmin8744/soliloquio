@@ -1,6 +1,7 @@
 import { UUID } from "../../domains/common.ts";
 import { DeletedPost, Post } from "../../domains/posts.ts";
-import { AuthError, DbError } from "../../domains/common.ts";
+import { AuthError, DbError, NotFoundError } from "../../domains/common.ts";
+import { ValidationErrorType } from "../../domains/users.ts";
 
 export interface PageInfo {
   hasNextPage: boolean;
@@ -35,7 +36,13 @@ export interface DeletePostInput {
   id: UUID;
 }
 
-export type PostMutationResult = Post | DeletedPost | DbError | AuthError;
+export type PostMutationResult =
+  | Post
+  | DeletedPost
+  | DbError
+  | AuthError
+  | ValidationErrorType
+  | NotFoundError;
 
 export type PostSortBy = "CREATED_AT" | "UPDATED_AT" | "TITLE";
 export type SortDirection = "ASC" | "DESC";

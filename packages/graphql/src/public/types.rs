@@ -1,7 +1,8 @@
 use crate::utilities::markdown::{render_markdown_cached, MarkdownCache};
 use async_graphql::{Context, Object, Result, SimpleObject};
 use chrono::NaiveDateTime;
-use repositories::{PostRepository, UserRepository};
+use repositories::UserRepository;
+use services::posts;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -41,9 +42,9 @@ impl PublicPost {
     async fn prev_post(&self, ctx: &Context<'_>) -> Result<Option<PublicPostSummary>> {
         let Some(pub_at) = self.first_published_at else { return Ok(None) };
         let db = ctx.data::<DatabaseConnection>().unwrap();
-        let post = PostRepository::get_prev_published_post(db, self.user_id, pub_at)
+        let post = posts::prev_published(db, self.user_id, pub_at)
             .await
-            .map_err(async_graphql::Error::new)?;
+            .map_err(|e| async_graphql::Error::new(e.to_string()))?;
         Ok(post.map(|p| PublicPostSummary {
             id: p.id,
             title: p.title,
@@ -56,9 +57,9 @@ impl PublicPost {
     async fn next_post(&self, ctx: &Context<'_>) -> Result<Option<PublicPostSummary>> {
         let Some(pub_at) = self.first_published_at else { return Ok(None) };
         let db = ctx.data::<DatabaseConnection>().unwrap();
-        let post = PostRepository::get_next_published_post(db, self.user_id, pub_at)
+        let post = posts::next_published(db, self.user_id, pub_at)
             .await
-            .map_err(async_graphql::Error::new)?;
+            .map_err(|e| async_graphql::Error::new(e.to_string()))?;
         Ok(post.map(|p| PublicPostSummary {
             id: p.id,
             title: p.title,

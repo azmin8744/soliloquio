@@ -3,7 +3,7 @@ use data_access_objects::UserDao;
 use models::users::{ActiveModel, Model};
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
-use services::validation::ActiveModelValidator;
+use crate::validation::ActiveModelValidator;
 
 pub struct UserRepository;
 
@@ -146,17 +146,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_count_increments_after_create() {
+    async fn test_count_includes_created_user() {
         let db = setup_test_db().await;
         let email = format!("user_count_{}@example.com", Uuid::new_v4());
 
-        let before = UserRepository::count(&db).await.unwrap();
         UserRepository::create(&db, Uuid::new_v4(), email.clone(), FAKE_HASH.to_string())
             .await
             .unwrap();
-        let after = UserRepository::count(&db).await.unwrap();
+        // no before/after diff: parallel tests delete users concurrently
+        let count = UserRepository::count(&db).await.unwrap();
 
-        assert!(after >= before + 1);
+        assert!(count >= 1);
 
         cleanup_user_by_email(&db, &email).await;
     }

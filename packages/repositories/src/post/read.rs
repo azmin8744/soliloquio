@@ -72,6 +72,16 @@ impl PostRepository {
             .map_err(|e| format!("Database error: {}", e))
     }
 
+    pub async fn search_published_posts(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        q: &str,
+    ) -> Result<Vec<Model>, String> {
+        PostDao::search_bm25_published(db, user_id, q)
+            .await
+            .map_err(|e| format!("Database error: {}", e))
+    }
+
     pub async fn get_published_posts(
         db: &DatabaseConnection,
         user_id: Uuid,
@@ -112,6 +122,26 @@ impl PostRepository {
         })
     }
 
+    pub async fn get_published_post(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        id: Uuid,
+    ) -> Result<Option<Model>, String> {
+        PostDao::find_published_by_id(db, user_id, id)
+            .await
+            .map_err(|e| format!("Database error: {}", e))
+    }
+
+    pub async fn get_published_post_by_slug(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+        slug: &str,
+    ) -> Result<Option<Model>, String> {
+        PostDao::find_published_by_slug(db, user_id, slug)
+            .await
+            .map_err(|e| format!("Database error: {}", e))
+    }
+
     pub async fn get_prev_published_post(
         db: &DatabaseConnection,
         user_id: Uuid,
@@ -137,6 +167,28 @@ impl PostRepository {
 mod tests {
     use super::super::*;
     use crate::test_helpers::*;
+
+    // ============= search tests =============
+
+    #[tokio::test]
+    async fn test_search_published_excludes_drafts() {
+        let db = setup_test_db().await;
+        let (user, email) = create_test_user(&db, "repo_search_pub").await;
+        // drafts outnumber LIMIT 50; published must still be found
+        for i in 0..55 {
+            create_test_post(&db, user.id, &format!("zebra draft {}", i), "zebra", false).await;
+        }
+        let published = create_test_post(&db, user.id, "zebra published", "zebra", true).await;
+
+        let all = PostRepository::search_posts(&db, user.id, "zebra").await.unwrap();
+        let found = PostRepository::search_published_posts(&db, user.id, "zebra").await.unwrap();
+
+        assert_eq!(all.len(), 50);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id, published.id);
+
+        cleanup_user_by_email(&db, &email).await;
+    }
 
     // ============= pagination tests =============
 

@@ -56,3 +56,5 @@ pub trait ActiveModelValidator {
         self.validate().is_ok()
     }
 }
+
+mod user;

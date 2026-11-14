@@ -1,4 +1,4 @@
-use crate::validation::active_model_validator::{ActiveModelValidator, ValidationError};
+use super::{ActiveModelValidator, ValidationError};
 use models::users;
 use sea_orm::ActiveValue;
 

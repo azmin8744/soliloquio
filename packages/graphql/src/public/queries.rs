@@ -2,11 +2,11 @@ use super::types::{PublicAuthor, PublicPost};
 use crate::types::sort::SortDirection;
 use async_graphql::connection::{Connection, Edge, EmptyFields};
 use async_graphql::{Context, Enum, Object, Result, SimpleObject};
-use models::{posts, users};
-use repositories::PostRepository;
+use models::users;
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
 use services::api_keys as api_key_service;
+use services::posts;
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 pub enum PublicPostSortBy {
@@ -20,7 +20,7 @@ pub enum PublicPostSortBy {
     FirstPublishedAt,
 }
 
-impl From<PublicPostSortBy> for repositories::PostSortBy {
+impl From<PublicPostSortBy> for posts::PostSortBy {
     fn from(v: PublicPostSortBy) -> Self {
         match v {
             PublicPostSortBy::CreatedAt => Self::CreatedAt,
@@ -84,11 +84,11 @@ impl PublicQueryRoot {
 
         let search = search.as_deref().map(str::trim).filter(|s| !s.is_empty());
         if let Some(q) = search {
-            let all_posts = PostRepository::search_posts(db, user_id, q)
+            let found = posts::search_published(db, user_id, q)
                 .await
-                .map_err(|e| async_graphql::Error::new(e))?;
+                .map_err(|e| async_graphql::Error::new(e.to_string()))?;
             let mut conn = Connection::with_additional_fields(false, false, PostConnectionExtra::default());
-            for post in all_posts.iter().filter(|p| p.is_published) {
+            for post in &found {
                 conn.edges.push(Edge::new(post.id.to_string(), model_to_public_post(post)));
             }
             return Ok(conn);
@@ -97,7 +97,7 @@ impl PublicQueryRoot {
         let sort_by = sort_by.unwrap_or(PublicPostSortBy::CreatedAt);
         let sort_dir = sort_direction.unwrap_or(SortDirection::Desc);
 
-        let result = PostRepository::get_published_posts(
+        let result = posts::list_published(
             db,
             user_id,
             page,
@@ -106,7 +106,7 @@ impl PublicQueryRoot {
             sort_dir.into(),
         )
         .await
-        .map_err(|e| async_graphql::Error::new(e))?;
+        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
 
         let extra = PostConnectionExtra {
             page_number: result.page_number.map(|n| n as i32),
@@ -129,23 +129,13 @@ impl PublicQueryRoot {
         let db = ctx.data::<DatabaseConnection>().unwrap();
 
         let post = if let Some(post_id) = id {
-            posts::Entity::find_by_id(post_id)
-                .filter(posts::Column::UserId.eq(user_id))
-                .filter(posts::Column::IsPublished.eq(true))
-                .one(db)
-                .await
-                .map_err(|e| async_graphql::Error::new(e.to_string()))?
+            posts::get_published(db, user_id, post_id).await
         } else if let Some(s) = slug {
-            posts::Entity::find()
-                .filter(posts::Column::UserId.eq(user_id))
-                .filter(posts::Column::Slug.eq(s))
-                .filter(posts::Column::IsPublished.eq(true))
-                .one(db)
-                .await
-                .map_err(|e| async_graphql::Error::new(e.to_string()))?
+            posts::get_published_by_slug(db, user_id, &s).await
         } else {
             return Err(async_graphql::Error::new("Provide id or slug"));
-        };
+        }
+        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
 
         Ok(post.as_ref().map(model_to_public_post))
     }

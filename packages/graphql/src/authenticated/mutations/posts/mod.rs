@@ -1,8 +1,9 @@
-use crate::errors::{AuthError, DbError};
+use crate::errors::{AuthError, DbError, NotFoundError, ValidationErrorType};
 use crate::types::post::{DeletedPost, Post as PostType};
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, InputObject, Object, Result, Union};
 use sea_orm::entity::prelude::Uuid;
+use services::posts::{PostError, PostInput};
 
 mod add_post;
 mod delete_post;
@@ -14,6 +15,8 @@ pub enum PostMutationResult {
     DeletedPost(DeletedPost),
     DbError(DbError),
     AuthError(AuthError),
+    ValidationError(ValidationErrorType),
+    NotFoundError(NotFoundError),
 }
 
 #[derive(InputObject)]
@@ -37,9 +40,47 @@ struct UpdatePostInput {
     cover_image: Option<String>,
 }
 
+impl From<AddPostInput> for PostInput {
+    fn from(i: AddPostInput) -> Self {
+        PostInput {
+            title: i.title,
+            content: i.content,
+            is_published: i.is_published,
+            description: i.description,
+            slug: i.slug,
+            cover_image: i.cover_image,
+        }
+    }
+}
+
+impl From<UpdatePostInput> for PostInput {
+    fn from(i: UpdatePostInput) -> Self {
+        PostInput {
+            title: i.title,
+            content: i.content,
+            is_published: i.is_published,
+            description: i.description,
+            slug: i.slug,
+            cover_image: i.cover_image,
+        }
+    }
+}
+
 #[derive(InputObject)]
 struct DeletePostInput {
     id: Uuid,
+}
+
+fn post_error_to_result(e: PostError) -> PostMutationResult {
+    let message = e.to_string();
+    match e {
+        PostError::EmailNotVerified => PostMutationResult::AuthError(AuthError { message }),
+        PostError::NotFound => PostMutationResult::NotFoundError(NotFoundError { message }),
+        PostError::Validation(_) => {
+            PostMutationResult::ValidationError(ValidationErrorType { message })
+        }
+        PostError::Db(_) => PostMutationResult::DbError(DbError { message }),
+    }
 }
 
 fn model_to_post_type(p: &models::posts::Model) -> PostType {
