@@ -118,7 +118,8 @@ Required for email verification and password reset.
 
 ## Architecture
 
-**Backend:** Rust workspace — `models` (SeaORM entities) → `services` (auth, email, assets) → `graphql` (async-graphql schema) → `main` (Actix-web server).
+**Backend:** Rust workspace — `models` (SeaORM entities) → `data-access-objects` (DAO layer) → `repositories` (data persistence logic) → `services` (business logic) → `graphql` (async-graphql schema) → `main` (Actix-web server).
+For more details, see [`docs/README.md`](docs/README.md).
 
 **Frontend:** Astro (SSR) with Preact islands, React Query, and Tailwind CSS. Uses a BFF pattern — all GraphQL calls go through `/api/graphql` so auth cookies stay server-side. See [`client/README.md`](client/README.md).
 
