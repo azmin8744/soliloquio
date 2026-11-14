@@ -137,6 +137,10 @@ ISO 8601 combined date and time without timezone.
 """
 scalar NaiveDateTime
 
+type NotFoundError {
+	message: String!
+}
+
 """
 Information about pagination in a connection
 """
@@ -216,7 +220,7 @@ type PostEdge {
 	cursor: String!
 }
 
-union PostMutationResult = Post | DeletedPost | DbError | AuthError
+union PostMutationResult = Post | DeletedPost | DbError | AuthError | ValidationErrorType | NotFoundError
 
 enum PostSortBy {
 	CREATED_AT

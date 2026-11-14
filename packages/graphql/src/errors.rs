@@ -60,3 +60,8 @@ impl fmt::Display for AuthError {
 pub struct ValidationErrorType {
     pub message: String,
 }
+
+#[derive(SimpleObject, Debug)]
+pub struct NotFoundError {
+    pub message: String,
+}

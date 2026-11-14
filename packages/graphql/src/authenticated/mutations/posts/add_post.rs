@@ -27,7 +27,7 @@ pub(super) async fn add_post(
             if matches!(e, PostError::Db(_)) {
                 tracing::error!("failed to insert post");
             }
-            post_error_to_result(e)
+            Ok(post_error_to_result(e))
         }
     }
 }
@@ -53,5 +53,31 @@ mod tests {
         let data = res.data.into_json().unwrap();
 
         assert!(data["addPost"]["message"].as_str().is_some());
+    }
+
+    #[tokio::test]
+    async fn test_add_post_invalid_cover_image_returns_validation_error() {
+        use services::authentication::Token;
+        let db = setup_test_db().await;
+        let schema = create_test_schema(db.clone());
+        let email = generate_unique_email("add_validation");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let user = mark_email_verified(&db, user).await;
+
+        let query = r#"mutation {
+            addPost(newPost: { title: "Test", content: "c", coverImage: "not a url" }) {
+                __typename
+                ... on ValidationErrorType { message }
+            }
+        }"#;
+        let res = schema
+            .execute(Request::new(query).data(Token::new(create_access_token(&user))))
+            .await;
+        let data = res.data.into_json().unwrap();
+
+        assert_eq!(data["addPost"]["__typename"], "ValidationErrorType");
+        assert_eq!(data["addPost"]["message"], "cover_image must be a valid URL");
+
+        cleanup_test_user_by_email(&db, &email).await;
     }
 }

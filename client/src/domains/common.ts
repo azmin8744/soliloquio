@@ -8,3 +8,7 @@ export interface AuthError {
 export interface DbError {
   message: string;
 }
+
+export interface NotFoundError {
+  message: string;
+}

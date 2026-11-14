@@ -12,6 +12,7 @@ pub use repositories::{PaginatedPosts, PostSortBy, SortDirection};
 #[derive(Debug, PartialEq)]
 pub enum PostError {
     EmailNotVerified,
+    NotFound,
     Validation(String),
     Db(String),
 }
@@ -20,6 +21,7 @@ impl fmt::Display for PostError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PostError::EmailNotVerified => f.write_str("Email not verified"),
+            PostError::NotFound => f.write_str("Post not found"),
             PostError::Validation(m) | PostError::Db(m) => f.write_str(m),
         }
     }
@@ -60,6 +62,14 @@ fn validate(input: &PostInput) -> Result<(), PostError> {
     Ok(())
 }
 
+async fn require_owned(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Result<(), PostError> {
+    match PostRepository::get_post(db, user_id, id).await {
+        Ok(Some(_)) => Ok(()),
+        Ok(None) => Err(PostError::NotFound),
+        Err(e) => Err(PostError::Db(e)),
+    }
+}
+
 fn require_verified(user: &users::Model) -> Result<(), PostError> {
     match user.email_verified_at {
         Some(_) => Ok(()),
@@ -96,6 +106,7 @@ pub async fn update(
 ) -> Result<Model, PostError> {
     require_verified(user)?;
     validate(&input)?;
+    require_owned(db, user.id, id).await?;
     PostRepository::update_post(
         db,
         user.id,
@@ -117,6 +128,7 @@ pub async fn delete(
     id: Uuid,
 ) -> Result<Uuid, PostError> {
     require_verified(user)?;
+    require_owned(db, user.id, id).await?;
     PostRepository::delete_post(db, user.id, id)
         .await
         .map_err(PostError::Db)

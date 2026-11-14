@@ -67,6 +67,12 @@ pub async fn create_test_user_with_password(
     user.insert(db).await.expect("Failed to create test user")
 }
 
+pub async fn mark_email_verified(db: &DatabaseConnection, user: users::Model) -> users::Model {
+    let mut am = user.into_active_model();
+    am.email_verified_at = ActiveValue::Set(Some(Utc::now().naive_utc()));
+    am.update(db).await.expect("Failed to verify test user")
+}
+
 pub async fn cleanup_test_user(db: &DatabaseConnection, user_id: Uuid) {
     users::Entity::delete_by_id(user_id).exec(db).await.ok();
 }
