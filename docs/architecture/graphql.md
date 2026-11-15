@@ -6,7 +6,7 @@ The `packages/graphql` package is the application's API layer. It defines two sc
 -   **Main schema** (`/`): `Queries`, `Mutations`, `Subscriptions` from `authenticated`. Uses JWT auth (an `Authorization` header or cookies).
 -   **Public schema** (`/public`): `PublicQueryRoot` from `public`. Read-only, authenticated by API key (`x-api-key`), and protected by complexity/depth limits plus a rate limiter.
 
-Resolvers orchestrate calls into `services` (business logic) and `repositories` (data access), then map the results to GraphQL types.
+Resolvers call `services` only, then map the results to GraphQL types.
 
 ## Module Structure
 -   **`authenticated`**: The main schema roots. Each root is a `MergedObject` combining per-domain objects.
