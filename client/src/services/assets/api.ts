@@ -21,6 +21,7 @@ const GET_ASSETS_QUERY = `
 const DELETE_ASSET_MUTATION = `
   mutation DeleteAsset($id: UUID!) {
     deleteAsset(id: $id) {
+      __typename
       ... on DeletedAsset { id }
       ... on DbError { message }
       ... on AuthError { message }
@@ -55,5 +56,11 @@ export async function getAssets(after?: string): Promise<AssetConnection> {
 
 export async function deleteAsset(id: UUID): Promise<void> {
   const client = getGraphQLClient();
-  await client.request(DELETE_ASSET_MUTATION, { id });
+  const data = await client.request<{
+    deleteAsset: { __typename: string; message?: string };
+  }>(DELETE_ASSET_MUTATION, { id });
+  // error variants come back as data, not GraphQL errors
+  if (data.deleteAsset.__typename !== "DeletedAsset") {
+    throw new Error(data.deleteAsset.message || "Failed to delete asset");
+  }
 }

@@ -64,6 +64,11 @@ function AssetCard({ asset }: { asset: Asset }) {
         <p class="text-xs text-gray-400">
           {(asset.sizeBytes / 1024).toFixed(1)} KB
         </p>
+        {deleteAsset.isError && (
+          <p class="text-xs text-red-700">
+            {(deleteAsset.error as Error).message}
+          </p>
+        )}
       </div>
       <div class="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
