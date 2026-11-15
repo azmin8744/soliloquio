@@ -180,11 +180,6 @@ pub async fn change_password(
     if !verify_password(&input.current_password, &user.password)? {
         return Err(UserError::Validation("Current password is incorrect".into()));
     }
-    if verify_password(&input.new_password, &user.password)? {
-        return Err(UserError::Validation(
-            "New password must be different from current password".into(),
-        ));
-    }
     let hash = hash_password(&input.new_password)?;
     UserRepository::update_password(db, user.id, hash)
         .await
