@@ -214,7 +214,9 @@ pub async fn reset_password(
     UserRepository::update_password(db, record.user_id, hash)
         .await
         .map_err(UserError::Db)?;
-    let _ = revoke_all_refresh_tokens(db, record.user_id).await;
+    if revoke_all_refresh_tokens(db, record.user_id).await.is_err() {
+        tracing::warn!("failed to revoke refresh tokens on password reset");
+    }
     let _ = cleanup_expired_tokens(db).await;
     Ok(record.user_id)
 }
