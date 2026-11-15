@@ -58,6 +58,9 @@ const VARIANTS: &[(&str, Option<u32>)] = &[
     ("original", None),
 ];
 
+/// WebP encoder (image-webp) rejects larger sides; "original" keeps full size.
+const MAX_WEBP_DIMENSION: u32 = 16384;
+
 /// Decode image, produce 5 WebP variants, store via driver. Returns original byte count.
 pub async fn process_and_store(
     data: &[u8],
@@ -67,6 +70,14 @@ pub async fn process_and_store(
     let original_size = data.len() as u64;
     let img = image::load_from_memory(data)
         .map_err(|e| AssetError::Invalid(format!("decode image: {e}")))?;
+    // before loop: client error (422), and no partial variants written
+    if img.width() > MAX_WEBP_DIMENSION || img.height() > MAX_WEBP_DIMENSION {
+        return Err(AssetError::Invalid(format!(
+            "image too large: {}x{} (max {MAX_WEBP_DIMENSION}px per side)",
+            img.width(),
+            img.height()
+        )));
+    }
 
     for (variant_name, max_edge) in VARIANTS {
         let resized = if let Some(max) = max_edge {
@@ -231,9 +242,9 @@ mod tests {
         cleanup_test_user(&db, other.id).await;
     }
 
-    fn tiny_png() -> Vec<u8> {
+    fn png(w: u32, h: u32) -> Vec<u8> {
         let mut buf = Vec::new();
-        image::DynamicImage::new_rgb8(2, 2)
+        image::DynamicImage::new_rgb8(w, h)
             .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::Png)
             .unwrap();
         buf
@@ -246,13 +257,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_process_and_store_oversized_is_invalid_and_writes_nothing() {
+        let d = driver();
+        let id = Uuid::new_v4();
+
+        let res = process_and_store(&png(MAX_WEBP_DIMENSION + 1, 1), id, &d).await;
+
+        assert!(matches!(res, Err(AssetError::Invalid(_))), "{res:?}");
+        assert!(d.get(&format!("{id}/thumbnail.webp")).await.is_err());
+    }
+
+    #[tokio::test]
     async fn test_process_and_store_write_failure_is_storage() {
         // base dir is a regular file -> every put fails
         let file = std::env::temp_dir().join(format!("slq_assets_notadir_{}", Uuid::new_v4()));
         std::fs::write(&file, b"x").unwrap();
         let d = StorageDriver::Local(LocalStorageDriver::new(&file));
 
-        let res = process_and_store(&tiny_png(), Uuid::new_v4(), &d).await;
+        let res = process_and_store(&png(2, 2), Uuid::new_v4(), &d).await;
 
         assert!(matches!(res, Err(AssetError::Storage(_))), "{res:?}");
         std::fs::remove_file(&file).ok();
