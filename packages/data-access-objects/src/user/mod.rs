@@ -42,7 +42,7 @@ impl UserDao {
             .await
     }
 
-    pub async fn update(db: &DatabaseConnection, model: ActiveModel) -> Result<Model, DbErr> {
+    pub async fn update<C: ConnectionTrait>(db: &C, model: ActiveModel) -> Result<Model, DbErr> {
         Entity::update(model).exec(db).await
     }
 }

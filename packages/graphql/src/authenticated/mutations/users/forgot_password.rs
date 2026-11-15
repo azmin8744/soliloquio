@@ -44,7 +44,7 @@ impl ForgotPasswordMutation {
                         tracing::warn!(user_id = %user.id, error = %e, "failed to send password reset email");
                     }
                 }
-                Err(e) => tracing::warn!(user_id = %user.id, error = %e.message, "failed to create reset token"),
+                Err(e) => tracing::warn!(user_id = %user.id, error = %e, "failed to create reset token"),
             }
         }
 

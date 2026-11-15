@@ -51,8 +51,8 @@ impl UserRepository {
         UserDao::find_by_email_contains(db, email).await
     }
 
-    pub async fn update_password(
-        db: &DatabaseConnection,
+    pub async fn update_password<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
         new_hash: String,
     ) -> Result<Model, String> {
@@ -86,9 +86,8 @@ impl UserRepository {
         UserDao::update(db, model).await.map_err(|e| e.to_string())
     }
 
-    /// Update display_name/bio. `None` = leave unchanged.
-    pub async fn verify_email(
-        db: &DatabaseConnection,
+    pub async fn verify_email<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
     ) -> Result<Model, String> {
         let model = ActiveModel {
@@ -99,6 +98,7 @@ impl UserRepository {
         UserDao::update(db, model).await.map_err(|e| e.to_string())
     }
 
+    /// Update display_name/bio. `None` = leave unchanged.
     pub async fn update_profile(
         db: &DatabaseConnection,
         user_id: Uuid,

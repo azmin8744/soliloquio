@@ -9,7 +9,7 @@ use argon2::{
 };
 use models::users::Model;
 use repositories::UserRepository;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, TransactionTrait};
 use std::fmt;
 use uuid::Uuid;
 
@@ -197,6 +197,17 @@ pub async fn change_password(
     Ok(())
 }
 
+fn db_err(e: sea_orm::DbErr) -> UserError {
+    UserError::Db(e.to_string())
+}
+
+fn token_err(e: verification_token::TokenError) -> UserError {
+    match e {
+        verification_token::TokenError::Invalid(m) => UserError::InvalidToken(m),
+        verification_token::TokenError::Db(m) => UserError::Db(m),
+    }
+}
+
 /// Returns user id. Also revokes all refresh tokens.
 /// Password checked before token so a weak pw doesn't consume it.
 pub async fn reset_password(
@@ -207,13 +218,16 @@ pub async fn reset_password(
     let mut errors = ValidationErrors::new();
     FieldValidator::validate_password_field(new_password, "new_password", &mut errors);
     finish(errors).map_err(to_validation_error)?;
-    let record = verification_token::validate_token(db, token, TokenKind::PasswordReset)
-        .await
-        .map_err(|e| UserError::InvalidToken(e.message))?;
     let hash = hash_password(new_password)?;
-    UserRepository::update_password(db, record.user_id, hash)
+    // consume + update in one txn: failed update keeps token usable
+    let txn = db.begin().await.map_err(db_err)?;
+    let record = verification_token::validate_token(&txn, token, TokenKind::PasswordReset)
+        .await
+        .map_err(token_err)?;
+    UserRepository::update_password(&txn, record.user_id, hash)
         .await
         .map_err(UserError::Db)?;
+    txn.commit().await.map_err(db_err)?;
     if revoke_all_refresh_tokens(db, record.user_id).await.is_err() {
         tracing::warn!("failed to revoke refresh tokens on password reset");
     }
@@ -223,12 +237,14 @@ pub async fn reset_password(
 
 /// Returns user id.
 pub async fn verify_email(db: &DatabaseConnection, token: &str) -> Result<Uuid, UserError> {
-    let record = verification_token::validate_token(db, token, TokenKind::EmailVerification)
+    let txn = db.begin().await.map_err(db_err)?;
+    let record = verification_token::validate_token(&txn, token, TokenKind::EmailVerification)
         .await
-        .map_err(|e| UserError::InvalidToken(e.message))?;
-    UserRepository::verify_email(db, record.user_id)
+        .map_err(token_err)?;
+    UserRepository::verify_email(&txn, record.user_id)
         .await
         .map_err(UserError::Db)?;
+    txn.commit().await.map_err(db_err)?;
     let _ = verification_token::cleanup_expired(db).await;
     Ok(record.user_id)
 }
@@ -295,7 +311,7 @@ pub async fn send_verification_email(
             }
         }
         Err(e) => {
-            tracing::warn!(user_id = %user_id, error = %e.message, "failed to create verification token")
+            tracing::warn!(user_id = %user_id, error = %e, "failed to create verification token")
         }
     }
 }
@@ -408,6 +424,38 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(ok.id, user.id);
+
+        cleanup_test_user(&db, user.id).await;
+    }
+
+    #[tokio::test]
+    async fn test_reset_password_token_single_use() {
+        let db = setup_test_db().await;
+        let email = format!("svc_reset_once_{}@example.com", Uuid::new_v4());
+        let user = create_test_user(&db, &email, "x").await;
+        let raw = verification_token::create_token(&db, user.id, TokenKind::PasswordReset, 60)
+            .await
+            .unwrap();
+
+        let ok = reset_password(&db, &raw, "SecureP@ssw0rd123!").await;
+        assert_eq!(ok, Ok(user.id));
+        let again = reset_password(&db, &raw, "OtherP@ssw0rd456!").await;
+        assert!(matches!(again, Err(UserError::InvalidToken(_))));
+
+        cleanup_test_user(&db, user.id).await;
+    }
+
+    #[tokio::test]
+    async fn test_verify_email_token_single_use() {
+        let db = setup_test_db().await;
+        let email = format!("svc_verify_once_{}@example.com", Uuid::new_v4());
+        let user = create_test_user(&db, &email, "x").await;
+        let raw = verification_token::create_token(&db, user.id, TokenKind::EmailVerification, 60)
+            .await
+            .unwrap();
+
+        assert_eq!(verify_email(&db, &raw).await, Ok(user.id));
+        assert!(matches!(verify_email(&db, &raw).await, Err(UserError::InvalidToken(_))));
 
         cleanup_test_user(&db, user.id).await;
     }
