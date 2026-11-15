@@ -8,7 +8,7 @@ use repositories::AssetRepository;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-pub use repositories::ASSET_DEFAULT_PAGE_SIZE as DEFAULT_PAGE_SIZE;
+pub use repositories::{ASSET_DEFAULT_PAGE_SIZE as DEFAULT_PAGE_SIZE, ASSET_MAX_PAGE_SIZE as MAX_PAGE_SIZE};
 
 #[derive(Debug)]
 pub struct StorageError(pub String);
@@ -95,8 +95,6 @@ pub async fn process_and_store(
 }
 
 
-const MAX_PAGE_SIZE: u64 = 100;
-
 #[derive(Debug, PartialEq)]
 pub enum AssetError {
     NotFound,
@@ -139,9 +137,11 @@ pub async fn list(
     after: Option<(chrono::NaiveDateTime, Uuid)>,
     first: Option<i32>,
 ) -> Result<(Vec<Model>, bool), AssetError> {
+    // negative -> 0 (was `as u64` wrap -> full page)
     let limit = first
-        .map(|n| (n as u64).min(MAX_PAGE_SIZE))
-        .unwrap_or(DEFAULT_PAGE_SIZE);
+        .map(|n| n.max(0) as u64)
+        .unwrap_or(DEFAULT_PAGE_SIZE)
+        .min(MAX_PAGE_SIZE);
     let (after_created_at, after_id) = after.unzip();
     // repo fetches limit + 1
     let mut rows = AssetRepository::list(db, user_id, after_id, after_created_at, Some(limit))
@@ -242,6 +242,10 @@ mod tests {
         let (page2, next) = list(&db, u.id, Some((last.created_at, last.id)), Some(2)).await.unwrap();
         assert_eq!(page2.len(), 1);
         assert!(!next);
+
+        let (neg, next) = list(&db, u.id, None, Some(-1)).await.unwrap();
+        assert!(neg.is_empty());
+        assert!(next);
 
         cleanup_test_user(&db, u.id).await;
     }
