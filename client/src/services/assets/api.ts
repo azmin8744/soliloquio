@@ -24,6 +24,7 @@ const DELETE_ASSET_MUTATION = `
       ... on DeletedAsset { id }
       ... on DbError { message }
       ... on AuthError { message }
+      ... on NotFoundError { message }
     }
   }
 `;

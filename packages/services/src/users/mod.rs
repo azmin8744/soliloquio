@@ -117,10 +117,12 @@ impl InputValidator for UpdateUserInput {
     }
 }
 
+fn to_validation_error(errors: ValidationErrors) -> UserError {
+    UserError::Validation(errors.into_values().flatten().collect::<Vec<_>>().join(", "))
+}
+
 fn validate(input: &impl InputValidator) -> Result<(), UserError> {
-    input.validate().map_err(|errors| {
-        UserError::Validation(errors.into_values().flatten().collect::<Vec<_>>().join(", "))
-    })
+    input.validate().map_err(to_validation_error)
 }
 
 fn hash_password(password: &str) -> Result<String, UserError> {
@@ -195,11 +197,15 @@ pub async fn change_password(
 }
 
 /// Returns user id. Also revokes all refresh tokens.
+/// Password checked before token so a weak pw doesn't consume it.
 pub async fn reset_password(
     db: &DatabaseConnection,
     token: &str,
     new_password: &str,
 ) -> Result<Uuid, UserError> {
+    let mut errors = ValidationErrors::new();
+    FieldValidator::validate_password_field(new_password, "new_password", &mut errors);
+    finish(errors).map_err(to_validation_error)?;
     let record = verification_token::validate_token(db, token, TokenKind::PasswordReset)
         .await
         .map_err(|e| UserError::InvalidToken(e.message))?;

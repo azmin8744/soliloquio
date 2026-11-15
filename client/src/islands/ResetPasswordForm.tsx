@@ -30,14 +30,17 @@ function ResetPasswordFormContent({ token }: Props) {
       { token, newPassword },
       {
         onSuccess: (data) => {
-          if ("message" in data) {
-            setMessage({
-              text: (data as { message: string }).message,
-              type: "success",
-            });
+          const d = data as { __typename?: string; message?: string };
+          if (d.__typename === "PasswordChangeSuccess") {
+            setMessage({ text: d.message ?? "", type: "success" });
             setTimeout(() => {
               globalThis.location.href = "/auth/signin";
             }, 2000);
+          } else {
+            setMessage({
+              text: d.message || "An unexpected error occurred",
+              type: "error",
+            });
           }
         },
         onError: (err) => {

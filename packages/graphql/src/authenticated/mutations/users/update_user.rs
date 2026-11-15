@@ -18,7 +18,7 @@ pub enum UpdateUserResult {
 fn user_error_to_result(e: UserError) -> UpdateUserResult {
     let message = e.to_string();
     match e {
-        UserError::Validation(_) => UpdateUserResult::ValidationError(ValidationErrorType { message }),
+        UserError::Validation(_) | UserError::EmailTaken => UpdateUserResult::ValidationError(ValidationErrorType { message }),
         UserError::Db(_) => UpdateUserResult::DbError(DbError { message }),
         _ => UpdateUserResult::AuthError(AuthError { message }),
     }
@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_user_taken_email_returns_auth_error() {
+    async fn test_update_user_taken_email_returns_validation_error() {
         let db = setup_test_db().await;
         let schema = create_test_schema(db.clone());
         let email1 = generate_unique_email("update_taken_1");
@@ -149,7 +149,8 @@ mod tests {
 
         let query = format!(
             r#"mutation {{ updateUser(input: {{ email: "{}" }}) {{
-                ... on AuthError {{ message }}
+                __typename
+                ... on ValidationErrorType {{ message }}
                 ... on User {{ email }}
             }} }}"#,
             email2
@@ -159,6 +160,7 @@ mod tests {
             .execute(Request::new(&query).data(services::authentication::Token::new(token)))
             .await;
         let data = res.data.into_json().unwrap();
+        assert_eq!(data["updateUser"]["__typename"], "ValidationErrorType");
         assert_eq!(data["updateUser"]["message"], "Email already in use");
 
         cleanup_test_user(&db, user1.id).await;
