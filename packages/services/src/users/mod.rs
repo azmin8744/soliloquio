@@ -348,6 +348,19 @@ mod tests {
     }
 
     #[test]
+    fn test_update_input_counts_chars_not_bytes() {
+        // 100 Japanese chars = 300 bytes; must pass
+        let ok = UpdateUserInput {
+            email: "a@example.com".into(),
+            display_name: Some("あ".repeat(100)),
+            bio: Some("あ".repeat(1000)),
+        };
+        assert!(ok.validate().is_ok());
+        let ng = UpdateUserInput { display_name: Some("あ".repeat(101)), ..ok };
+        assert!(ng.validate().is_err());
+    }
+
+    #[test]
     fn test_validate_joins_messages() {
         let input = SignInInput { email: "".into(), password: "x".into() };
         assert_eq!(

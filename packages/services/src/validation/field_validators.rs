@@ -41,7 +41,7 @@ impl FieldValidator {
     }
 
     pub fn validate_max_length(value: &str, field_name: &str, max: usize, errors: &mut ValidationErrors) {
-        if value.len() > max {
+        if value.chars().count() > max {
             errors.add_error(field_name, format!("{field_name} must be {max} characters or fewer"));
         }
     }
