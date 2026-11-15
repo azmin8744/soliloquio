@@ -52,7 +52,7 @@ type AssetEdge {
 	cursor: String!
 }
 
-union AssetMutationResult = DeletedAsset | DbError | AuthError
+union AssetMutationResult = DeletedAsset | DbError | AuthError | NotFoundError
 
 type AssetUrls {
 	thumbnail: String!
@@ -249,7 +249,7 @@ union RefreshAccessTokenResult = AuthorizedUser | AuthError
 
 union ResendVerificationEmailResult = EmailVerifySuccess | AuthError
 
-union ResetPasswordResult = PasswordChangeSuccess | AuthError | DbError
+union ResetPasswordResult = PasswordChangeSuccess | ValidationErrorType | AuthError | DbError
 
 union RevokeApiKeyMutationResult = RevokeApiKeyResult | AuthError | DbError
 
