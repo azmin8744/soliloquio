@@ -221,7 +221,7 @@ pub async fn reset_password(
     let hash = hash_password(new_password)?;
     // consume + update in one txn: failed update keeps token usable
     let txn = db.begin().await.map_err(db_err)?;
-    let record = verification_token::validate_token(&txn, token, TokenKind::PasswordReset)
+    let record = verification_token::consume_token(&txn, token, TokenKind::PasswordReset)
         .await
         .map_err(token_err)?;
     UserRepository::update_password(&txn, record.user_id, hash)
@@ -238,7 +238,7 @@ pub async fn reset_password(
 /// Returns user id.
 pub async fn verify_email(db: &DatabaseConnection, token: &str) -> Result<Uuid, UserError> {
     let txn = db.begin().await.map_err(db_err)?;
-    let record = verification_token::validate_token(&txn, token, TokenKind::EmailVerification)
+    let record = verification_token::consume_token(&txn, token, TokenKind::EmailVerification)
         .await
         .map_err(token_err)?;
     UserRepository::verify_email(&txn, record.user_id)

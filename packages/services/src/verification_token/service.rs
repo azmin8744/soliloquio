@@ -46,9 +46,10 @@ pub async fn create_token(
     Ok(raw_token)
 }
 
-/// Consume token atomically. Used, expired, unknown → same error.
-/// Pass a txn to undo consumption on later failure.
-pub async fn validate_token<C: ConnectionTrait>(
+/// Consume token atomically: on success it's marked used (single use).
+/// Used, expired, unknown → same `Invalid` error.
+/// Pass a txn to roll back consumption if a later step fails.
+pub async fn consume_token<C: ConnectionTrait>(
     conn: &C,
     raw_token: &str,
     kind: TokenKind,
@@ -70,15 +71,15 @@ mod tests {
     use sea_orm::TransactionTrait;
 
     #[tokio::test]
-    async fn test_validate_twice_second_is_invalid() {
+    async fn test_consume_twice_second_is_invalid() {
         let db = setup_test_db().await;
         let email = format!("vt_svc_twice_{}@example.com", Uuid::new_v4());
         let user = create_test_user(&db, &email, "x").await;
         let raw = create_token(&db, user.id, TokenKind::PasswordReset, 60).await.unwrap();
 
-        assert!(validate_token(&db, &raw, TokenKind::PasswordReset).await.is_ok());
+        assert!(consume_token(&db, &raw, TokenKind::PasswordReset).await.is_ok());
         assert!(matches!(
-            validate_token(&db, &raw, TokenKind::PasswordReset).await,
+            consume_token(&db, &raw, TokenKind::PasswordReset).await,
             Err(TokenError::Invalid(_))
         ));
 
@@ -93,10 +94,10 @@ mod tests {
         let raw = create_token(&db, user.id, TokenKind::PasswordReset, 60).await.unwrap();
 
         let txn = db.begin().await.unwrap();
-        assert!(validate_token(&txn, &raw, TokenKind::PasswordReset).await.is_ok());
+        assert!(consume_token(&txn, &raw, TokenKind::PasswordReset).await.is_ok());
         txn.rollback().await.unwrap();
 
-        assert!(validate_token(&db, &raw, TokenKind::PasswordReset).await.is_ok());
+        assert!(consume_token(&db, &raw, TokenKind::PasswordReset).await.is_ok());
 
         cleanup_test_user(&db, user.id).await;
     }

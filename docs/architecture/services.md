@@ -30,7 +30,7 @@ Modules exported from `lib.rs`:
     -   `authenticator`: `get_user(db, token)` resolves the user from an access token.
     -   `claims`: The JWT claims struct.
 -   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `validate` returns the owning user's id.
--   **`verification_token`**: Defines `create_token`, `validate_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
+-   **`verification_token`**: Defines `create_token`, `consume_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
 -   **`email`**: `EmailService`, which sends over SMTP via `lettre`. `from_env` reads `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER` and `SMTP_PASSWORD`. It sends password-reset and verification mails.
 -   **`assets`**: The `StorageDriver` enum (currently only `Local(LocalStorageDriver)`) and `process_and_store`, which decodes an image and stores resized WebP variants.
     -   `create` (process + store + insert), `list` (keyset paging, returns `has_next`), `delete` (ownership → `NotFound`, best-effort storage cleanup).
