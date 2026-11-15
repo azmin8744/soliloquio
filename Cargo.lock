@@ -4514,7 +4514,6 @@ dependencies = [
  "graphql",
  "mime",
  "models",
- "repositories",
  "sea-orm",
  "serde_json",
  "services",

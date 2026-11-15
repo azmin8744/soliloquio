@@ -3,7 +3,12 @@ pub use local::LocalStorageDriver;
 
 use image::imageops::FilterType;
 use image::ImageFormat;
+use models::assets::Model;
+use repositories::AssetRepository;
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
+
+pub use repositories::ASSET_DEFAULT_PAGE_SIZE as DEFAULT_PAGE_SIZE;
 
 #[derive(Debug)]
 pub struct StorageError(pub String);
@@ -87,4 +92,136 @@ pub async fn process_and_store(
     }
 
     Ok(original_size)
+}
+
+
+const MAX_PAGE_SIZE: u64 = 100;
+
+#[derive(Debug, PartialEq)]
+pub enum AssetError {
+    NotFound,
+    /// Undecodable/unstorable upload
+    Invalid(String),
+    Db(String),
+}
+
+impl std::fmt::Display for AssetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AssetError::NotFound => f.write_str("Asset not found"),
+            AssetError::Invalid(m) | AssetError::Db(m) => f.write_str(m),
+        }
+    }
+}
+
+/// Process image, store variants, insert row.
+pub async fn create(
+    db: &DatabaseConnection,
+    driver: &StorageDriver,
+    user_id: Uuid,
+    data: &[u8],
+    original_filename: String,
+    mime_type: String,
+) -> Result<Model, AssetError> {
+    let id = Uuid::new_v4();
+    let size = process_and_store(data, id, driver)
+        .await
+        .map_err(AssetError::Invalid)?;
+    AssetRepository::create(db, id, user_id, original_filename, mime_type, size as i64)
+        .await
+        .map_err(|e| AssetError::Db(e.to_string()))
+}
+
+/// Newest first, keyset after (created_at, id). Returns (rows, has_next_page).
+pub async fn list(
+    db: &DatabaseConnection,
+    user_id: Uuid,
+    after: Option<(chrono::NaiveDateTime, Uuid)>,
+    first: Option<i32>,
+) -> Result<(Vec<Model>, bool), AssetError> {
+    let limit = first
+        .map(|n| (n as u64).min(MAX_PAGE_SIZE))
+        .unwrap_or(DEFAULT_PAGE_SIZE);
+    let (after_created_at, after_id) = after.unzip();
+    // repo fetches limit + 1
+    let mut rows = AssetRepository::list(db, user_id, after_id, after_created_at, Some(limit))
+        .await
+        .map_err(AssetError::Db)?;
+    let has_next = rows.len() as u64 > limit;
+    rows.truncate(limit as usize);
+    Ok((rows, has_next))
+}
+
+/// Ownership-checked; storage cleanup is best effort.
+pub async fn delete(
+    db: &DatabaseConnection,
+    driver: &StorageDriver,
+    user_id: Uuid,
+    id: Uuid,
+) -> Result<Uuid, AssetError> {
+    match AssetRepository::get(db, user_id, id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return Err(AssetError::NotFound),
+        Err(e) => return Err(AssetError::Db(e)),
+    }
+    if let Err(e) = driver.delete_dir(&id.to_string()).await {
+        tracing::warn!("storage delete_dir failed: {e}");
+    }
+    AssetRepository::delete(db, user_id, id)
+        .await
+        .map_err(AssetError::Db)?;
+    Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_helpers::*;
+
+    fn driver() -> StorageDriver {
+        StorageDriver::Local(LocalStorageDriver::new(std::env::temp_dir().join(format!(
+            "slq_assets_test_{}",
+            Uuid::new_v4()
+        ))))
+    }
+
+    async fn insert(db: &DatabaseConnection, user_id: Uuid) -> Model {
+        AssetRepository::create(db, Uuid::new_v4(), user_id, "a.png".into(), "image/png".into(), 1)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_delete_other_users_asset_is_not_found() {
+        let db = setup_test_db().await;
+        let owner = create_test_user(&db, &format!("asset_own_{}@example.com", Uuid::new_v4()), "x").await;
+        let other = create_test_user(&db, &format!("asset_oth_{}@example.com", Uuid::new_v4()), "x").await;
+        let a = insert(&db, owner.id).await;
+
+        assert_eq!(delete(&db, &driver(), other.id, a.id).await, Err(AssetError::NotFound));
+        assert_eq!(delete(&db, &driver(), owner.id, a.id).await, Ok(a.id));
+        assert_eq!(delete(&db, &driver(), owner.id, a.id).await, Err(AssetError::NotFound));
+
+        cleanup_test_user(&db, owner.id).await;
+        cleanup_test_user(&db, other.id).await;
+    }
+
+    #[tokio::test]
+    async fn test_list_pages_with_has_next() {
+        let db = setup_test_db().await;
+        let u = create_test_user(&db, &format!("asset_list_{}@example.com", Uuid::new_v4()), "x").await;
+        for _ in 0..3 {
+            insert(&db, u.id).await;
+        }
+
+        let (page1, next) = list(&db, u.id, None, Some(2)).await.unwrap();
+        assert_eq!(page1.len(), 2);
+        assert!(next);
+        let last = page1.last().unwrap();
+        let (page2, next) = list(&db, u.id, Some((last.created_at, last.id)), Some(2)).await.unwrap();
+        assert_eq!(page2.len(), 1);
+        assert!(!next);
+
+        cleanup_test_user(&db, u.id).await;
+    }
 }

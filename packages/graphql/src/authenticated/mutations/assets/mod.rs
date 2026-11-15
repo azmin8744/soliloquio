@@ -3,7 +3,7 @@ use crate::types::asset::DeletedAsset;
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Object, Result, Union};
 use sea_orm::entity::prelude::Uuid;
-use services::assets::StorageDriver;
+use services::assets::{self, AssetError, StorageDriver};
 use std::sync::Arc;
 
 #[derive(Union)]
@@ -29,22 +29,15 @@ impl AssetMutation {
         let db = ctx.data::<sea_orm::DatabaseConnection>().unwrap();
         let driver = ctx.data::<Arc<StorageDriver>>().unwrap();
 
-        // Ownership check
-        let asset = repositories::AssetRepository::get(db, user.id, id).await;
-        let asset = match asset {
-            Ok(Some(a)) => a,
-            Ok(None) => return Ok(AssetMutationResult::AuthError(AuthError { message: "Asset not found".to_string() })),
-            Err(e) => return Ok(AssetMutationResult::DbError(DbError { message: e })),
-        };
-
-        // Delete files from storage
-        if let Err(e) = driver.delete_dir(&asset.id.to_string()).await {
-            tracing::warn!("storage delete_dir failed: {e}");
-        }
-
-        match repositories::AssetRepository::delete(db, user.id, id).await {
-            Ok(_) => Ok(AssetMutationResult::DeletedAsset(DeletedAsset { id })),
-            Err(e) => Ok(AssetMutationResult::DbError(DbError { message: e })),
+        match assets::delete(db, driver, user.id, id).await {
+            Ok(id) => Ok(AssetMutationResult::DeletedAsset(DeletedAsset { id })),
+            Err(e) => {
+                let message = e.to_string();
+                Ok(match e {
+                    AssetError::Db(_) => AssetMutationResult::DbError(DbError { message }),
+                    _ => AssetMutationResult::AuthError(AuthError { message }),
+                })
+            }
         }
     }
 }
