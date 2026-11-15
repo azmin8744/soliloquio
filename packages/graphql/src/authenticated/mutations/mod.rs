@@ -1,6 +1,5 @@
 use async_graphql::MergedObject;
 mod assets;
-mod input_validators;
 mod posts;
 mod users;
 

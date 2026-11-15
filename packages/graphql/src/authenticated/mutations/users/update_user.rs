@@ -1,11 +1,27 @@
 use crate::errors::{AuthError, DbError, ValidationErrorType};
-use crate::authenticated::mutations::input_validators::UpdateUserInput;
 use crate::types::user::User;
 use crate::utilities::requires_auth::RequiresAuth;
-use async_graphql::{Context, Object, Result, Union};
+use async_graphql::{Context, InputObject, Object, Result, Union};
 use sea_orm::DatabaseConnection;
 use services::email::EmailService;
 use services::users::{self, UserError};
+
+#[derive(InputObject)]
+struct UpdateUserInput {
+    email: String,
+    display_name: Option<String>,
+    bio: Option<String>,
+}
+
+impl From<UpdateUserInput> for users::UpdateUserInput {
+    fn from(i: UpdateUserInput) -> Self {
+        users::UpdateUserInput {
+            email: i.email,
+            display_name: i.display_name,
+            bio: i.bio,
+        }
+    }
+}
 
 #[derive(Union)]
 pub enum UpdateUserResult {

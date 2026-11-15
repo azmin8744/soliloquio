@@ -1,14 +1,25 @@
 use crate::config::SingleUserMode;
 use crate::errors::{AuthError, DbError, ValidationErrorType};
-use crate::authenticated::mutations::input_validators::SignUpInput;
 use crate::types::authorized_user::AuthorizedUser;
 use crate::utilities::cookies::set_auth_cookies;
-use async_graphql::{Context, Object, Result, Union};
+use async_graphql::{Context, InputObject, Object, Result, Union};
 use sea_orm::DatabaseConnection;
 use services::authentication::refresh_token::{cleanup_expired_tokens, create_refresh_token};
 use services::authentication::token::generate_token;
 use services::email::EmailService;
 use services::users::{self, UserError};
+
+#[derive(InputObject)]
+struct SignUpInput {
+    email: String,
+    password: String,
+}
+
+impl From<SignUpInput> for users::SignUpInput {
+    fn from(i: SignUpInput) -> Self {
+        users::SignUpInput { email: i.email, password: i.password }
+    }
+}
 
 #[derive(Union)]
 pub enum SignUpResult {

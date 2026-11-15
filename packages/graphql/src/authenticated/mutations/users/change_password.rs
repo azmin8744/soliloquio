@@ -1,13 +1,27 @@
 use crate::errors::{AuthError, DbError, ValidationErrorType};
-use crate::authenticated::mutations::input_validators::ChangePasswordInput;
 use crate::utilities::requires_auth::RequiresAuth;
-use async_graphql::{Context, Object, Result, SimpleObject, Union};
+use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
 use sea_orm::DatabaseConnection;
 use services::users::{self, UserError};
 
 #[derive(SimpleObject)]
 pub struct PasswordChangeSuccess {
     pub message: String,
+}
+
+#[derive(InputObject)]
+struct ChangePasswordInput {
+    current_password: String,
+    new_password: String,
+}
+
+impl From<ChangePasswordInput> for users::ChangePasswordInput {
+    fn from(i: ChangePasswordInput) -> Self {
+        users::ChangePasswordInput {
+            current_password: i.current_password,
+            new_password: i.new_password,
+        }
+    }
 }
 
 #[derive(Union)]
