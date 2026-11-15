@@ -4,8 +4,8 @@
 The `packages/services` package holds business logic: posts, auth/tokens, API keys, verification tokens, email, asset storage and validation. Its modules are plain async functions that take a `&DatabaseConnection`.
 
 -   **Dependencies**: `services` → `repositories` → `models`. `repositories` must not depend on `services`, because that would create a crate cycle.
--   **Migrated modules**: `posts` goes through `repositories`.
--   **Not yet migrated**: the older modules still use SeaORM entities directly. The goal is for `graphql` to call only `services`.
+-   **Migrated modules**: `posts`, `users` and `assets` go through `repositories`. `graphql` (and `src/upload.rs`) call only `services`.
+-   **Not yet migrated**: `authentication`, `api_keys` and `verification_token` still use SeaORM entities directly inside services.
 
 ## Module Structure
 Modules exported from `lib.rs`:
@@ -17,6 +17,13 @@ Modules exported from `lib.rs`:
     -   Errors are returned as `PostError { EmailNotVerified, NotFound, Validation, Db }`.
     -   Re-exports `PostSortBy`, `SortDirection` and `PaginatedPosts`.
 
+-   **`users`**: Wraps `UserRepository`; owns argon2 hashing/verification.
+    -   `sign_up` (single-user-mode gate), `authenticate` (sign-in credential check), `change_password`, `reset_password` (validates password before consuming the token), `verify_email`, `update` (email uniqueness → `EmailTaken`; returns `email_changed`).
+    -   Both password changes revoke all refresh tokens.
+    -   Reads: `get`, `find_by_email`. Helper: `send_verification_email` (best effort, used by resolvers).
+    -   Input structs (`SignUpInput`, `SignInInput`, `ChangePasswordInput`, `UpdateUserInput`) implement `InputValidator`.
+    -   Errors: `UserError { Validation, InvalidCredentials, InvalidToken, EmailTaken, RegistrationDisabled, Internal, Db }`.
+
 -   **`authentication`**:
     -   `token`: JWT `Token` (claims, expiry, user id, jti), plus `generate_token`, `generate_refresh_token` and `hash_token` (SHA256).
     -   `refresh_token`: Create, validate and revoke refresh tokens, including revoke-all, cleanup of expired tokens and session listing. Tokens are stored hashed in `refresh_tokens`.
@@ -26,26 +33,30 @@ Modules exported from `lib.rs`:
 -   **`verification_token`**: Defines `create_token`, `validate_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
 -   **`email`**: `EmailService`, which sends over SMTP via `lettre`. `from_env` reads `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER` and `SMTP_PASSWORD`. It sends password-reset and verification mails.
 -   **`assets`**: The `StorageDriver` enum (currently only `Local(LocalStorageDriver)`) and `process_and_store`, which decodes an image and stores resized WebP variants.
+    -   `create` (process + store + insert), `list` (keyset paging, returns `has_next`), `delete` (ownership → `NotFound`, best-effort storage cleanup).
+    -   Errors: `AssetError { NotFound, Invalid, Db }`.
 -   **`validation`**:
-    -   `InputValidator` + `ValidationErrors`: Validation for GraphQL inputs. It is implemented in `graphql/.../input_validators.rs`.
-    -   `FieldValidator`: Field-level checks.
+    -   `InputValidator` + `ValidationErrors`: Input validation, implemented on service input structs (e.g. `services::users`).
+    -   `FieldValidator`: Field-level checks. Length limits count chars, not bytes.
     -   `validate_password`: Password rules.
 
     Model-level validation (`ActiveModelValidator`) is not here; it lives in `repositories/src/validation` (see [Models](./models.md)).
 
 ## Data Flow
 1.  A `graphql` resolver receives the request.
-2.  If the operation has input, the resolver validates it via `InputValidator::validate()`.
-3.  The resolver calls a service function directly, e.g. `api_keys::validate(db, key)` or `refresh_token::create_refresh_token(...)`. Resolvers pull `DatabaseConnection`, `EmailService` and `StorageDriver` from the GraphQL context and pass them in.
+2.  The resolver converts its GraphQL input into the service's input struct (`From`).
+3.  The resolver calls a service function, e.g. `users::sign_up(...)` or `api_keys::validate(db, key)`. Input validation happens inside the service. Resolvers pull `DatabaseConnection`, `EmailService` and `StorageDriver` from the GraphQL context and pass them in.
 4.  The service applies business rules, then reads and writes data. `posts` does this via `repositories`; the older modules use SeaORM entities. It returns a domain result or error.
 5.  The resolver maps the result or error to GraphQL types.
 
 ## Key Patterns and Design Decisions
 -   **Free functions over service objects**: Most modules expose stateless async fns. Only `EmailService` and `StorageDriver` are stateful structs, and both are built once in `main.rs` and shared via the GraphQL context.
 -   **Enum-based storage driver**: `StorageDriver` is an enum rather than a trait object, which leaves room for more backends later.
--   **Validation split**: Input-shape validation lives in `services` (`InputValidator`, used by the API layer). Model invariants live in `repositories` (`ActiveModelValidator`).
+-   **Validation split**: Input-shape validation lives in `services` (`InputValidator` on service inputs, run by the service itself). Model invariants live in `repositories` (`ActiveModelValidator`).
 -   **Domain errors**: Each module defines its own error type:
     -   `PostError`: post operations.
+    -   `UserError`: user operations.
+    -   `AssetError`: asset operations.
     -   `AuthError`: token errors.
     -   `AuthenticationError`, which wraps `BadCredentialsError` and `DbError`.
     -   `TokenError`: verification tokens.
