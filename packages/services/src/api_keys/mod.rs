@@ -1,5 +1,5 @@
-use models::api_keys::{self, Entity as ApiKeys};
-use sea_orm::*;
+use repositories::{ApiKeyModel, ApiKeyRepository};
+use sea_orm::{DatabaseConnection, DbErr};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
@@ -21,51 +21,26 @@ pub async fn create(
     user_id: Uuid,
     label: String,
     key_hash: String,
-) -> Result<api_keys::Model, DbErr> {
-    api_keys::ActiveModel {
-        user_id: ActiveValue::set(user_id),
-        key_hash: ActiveValue::set(key_hash),
-        label: ActiveValue::set(label),
-        ..Default::default()
-    }
-    .insert(db)
-    .await
+) -> Result<ApiKeyModel, DbErr> {
+    ApiKeyRepository::create(db, user_id, label, key_hash).await
 }
 
 /// Returns `Some(user_id)` if key is valid, updates last_used_at fire-and-forget.
 pub async fn validate(db: &DatabaseConnection, raw_key: &str) -> Option<Uuid> {
-    let hash = hash_key(raw_key);
-    let record = ApiKeys::find()
-        .filter(api_keys::Column::KeyHash.eq(&hash))
-        .one(db)
+    let record = ApiKeyRepository::find_by_hash(db, &hash_key(raw_key))
         .await
         .ok()??;
-
-    let user_id = record.user_id;
-    // Fire-and-forget: update last_used_at
-    let mut am = record.into_active_model();
-    am.last_used_at = ActiveValue::set(Some(chrono::Utc::now().naive_utc()));
-    let _ = am.update(db).await;
-
-    Some(user_id)
+    let _ = ApiKeyRepository::touch_last_used(db, record.id).await;
+    Some(record.user_id)
 }
 
 pub async fn revoke(db: &DatabaseConnection, key_id: Uuid, user_id: Uuid) -> Result<(), DbErr> {
-    let deleted = ApiKeys::delete_many()
-        .filter(api_keys::Column::Id.eq(key_id))
-        .filter(api_keys::Column::UserId.eq(user_id))
-        .exec(db)
-        .await?;
-    if deleted.rows_affected == 0 {
+    if !ApiKeyRepository::delete(db, key_id, user_id).await? {
         return Err(DbErr::RecordNotFound("API key not found".to_string()));
     }
     Ok(())
 }
 
-pub async fn list(db: &DatabaseConnection, user_id: Uuid) -> Result<Vec<api_keys::Model>, DbErr> {
-    ApiKeys::find()
-        .filter(api_keys::Column::UserId.eq(user_id))
-        .order_by_desc(api_keys::Column::CreatedAt)
-        .all(db)
-        .await
+pub async fn list(db: &DatabaseConnection, user_id: Uuid) -> Result<Vec<ApiKeyModel>, DbErr> {
+    ApiKeyRepository::list_by_user(db, user_id).await
 }
