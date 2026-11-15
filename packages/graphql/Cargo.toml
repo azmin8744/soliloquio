@@ -13,7 +13,6 @@ sea-orm = { version = "^1.0.0", features = [ "sqlx-postgres", "runtime-async-std
 uuid = { version = "1.9.1", features = [ "v4", "fast-rng", "macro-diagnostics" ]}
 models = { path = "../models" }
 services = { path = "../services" }
-password-hash = { version = "0.6.0", default-features = false, features = ["rand_core"] }
 futures-util = "0.3.0"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
