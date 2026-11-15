@@ -136,10 +136,20 @@ pub async fn create(
     mime_type: String,
 ) -> Result<Model, AssetError> {
     let id = Uuid::new_v4();
-    let size = process_and_store(data, id, driver).await?;
-    AssetRepository::create(db, id, user_id, original_filename, mime_type, size as i64)
-        .await
-        .map_err(|e| AssetError::Db(e.to_string()))
+    let res = async {
+        let size = process_and_store(data, id, driver).await?;
+        AssetRepository::create(db, id, user_id, original_filename, mime_type, size as i64)
+            .await
+            .map_err(|e| AssetError::Db(e.to_string()))
+    }
+    .await;
+    // partial put or failed insert: drop files no row points at (no-op if none)
+    if res.is_err() {
+        if let Err(e) = driver.delete_dir(&id.to_string()).await {
+            tracing::warn!("storage cleanup after failed create: {e}");
+        }
+    }
+    res
 }
 
 /// Newest first, keyset after (created_at, id). Returns (rows, has_next_page).
@@ -265,6 +275,21 @@ mod tests {
 
         assert!(matches!(res, Err(AssetError::Invalid(_))), "{res:?}");
         assert!(d.get(&format!("{id}/thumbnail.webp")).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_create_db_failure_removes_stored_files() {
+        let db = setup_test_db().await;
+        let base = std::env::temp_dir().join(format!("slq_assets_cleanup_{}", Uuid::new_v4()));
+        let d = StorageDriver::Local(LocalStorageDriver::new(&base));
+
+        // unknown user_id -> FK violation after all variants stored
+        let res = create(&db, &d, Uuid::new_v4(), &png(2, 2), "a.png".into(), "image/png".into()).await;
+
+        assert!(matches!(res, Err(AssetError::Db(_))), "{res:?}");
+        let leftover = std::fs::read_dir(&base).map(|r| r.count()).unwrap_or(0);
+        assert_eq!(leftover, 0);
+        std::fs::remove_dir_all(&base).ok();
     }
 
     #[tokio::test]
