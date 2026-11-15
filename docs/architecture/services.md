@@ -46,7 +46,7 @@ Modules exported from `lib.rs`:
 1.  A `graphql` resolver receives the request.
 2.  The resolver converts its GraphQL input into the service's input struct (`From`).
 3.  The resolver calls a service function, e.g. `users::sign_up(...)` or `api_keys::validate(db, key)`. Input validation happens inside the service. Resolvers pull `DatabaseConnection`, `EmailService` and `StorageDriver` from the GraphQL context and pass them in.
-4.  The service applies business rules, then reads and writes data. `posts` does this via `repositories`; the older modules use SeaORM entities. It returns a domain result or error.
+4.  The service applies business rules, then reads and writes data. `posts`, `users` and `assets` do this via `repositories`; `authentication`, `api_keys` and `verification_token` still use SeaORM entities. It returns a domain result or error.
 5.  The resolver maps the result or error to GraphQL types.
 
 ## Key Patterns and Design Decisions
