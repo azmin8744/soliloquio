@@ -1,8 +1,11 @@
 use super::token::{generate_refresh_token, hash_token, AuthError, Token};
-use chrono::Utc;
-use models::refresh_tokens::{self, Entity as RefreshTokens, Model as RefreshToken};
-use sea_orm::*;
+use repositories::{RefreshTokenModel, RefreshTokenRepository};
+use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
+
+fn db_auth_err(e: DbErr) -> AuthError {
+    AuthError { message: e.to_string() }
+}
 
 /// Create a new refresh token and store it in the database
 pub async fn create_refresh_token(
@@ -11,19 +14,9 @@ pub async fn create_refresh_token(
     device_info: Option<String>,
 ) -> Result<String, DbErr> {
     let token = generate_refresh_token(user_id.to_string());
-    let token_hash = hash_token(&token);
     let expires_at = Token::new(token.clone()).get_expiration().ok().unwrap();
-    let refresh_token_model = refresh_tokens::ActiveModel {
-        id: ActiveValue::set(Uuid::new_v4()),
-        user_id: ActiveValue::set(user_id),
-        token_hash: ActiveValue::set(token_hash),
-        expires_at: ActiveValue::set(expires_at),
-        device_info: ActiveValue::set(device_info),
-        created_at: ActiveValue::set(Utc::now().naive_utc()),
-        last_used_at: ActiveValue::set(None),
-    };
-
-    refresh_token_model.insert(db).await?;
+    RefreshTokenRepository::create(db, user_id, hash_token(&token), expires_at, device_info)
+        .await?;
     Ok(token)
 }
 
@@ -31,17 +24,10 @@ pub async fn create_refresh_token(
 pub async fn validate_refresh_token(
     db: &DatabaseConnection,
     token: &str,
-) -> Result<RefreshToken, AuthError> {
-    let token_hash = hash_token(token);
-    let now = Utc::now().naive_utc();
-
-    // Find the refresh token by hash and ensure it's not expired
-    let refresh_token = match RefreshTokens::find()
-        .filter(refresh_tokens::Column::TokenHash.eq(token_hash))
-        .filter(refresh_tokens::Column::ExpiresAt.gt(now))
-        .one(db)
+) -> Result<RefreshTokenModel, AuthError> {
+    let refresh_token = match RefreshTokenRepository::find_valid_by_hash(db, &hash_token(token))
         .await
-        .map_err(|e| AuthError { message: e.to_string() })?
+        .map_err(db_auth_err)?
     {
         Some(rt) => rt,
         None => {
@@ -52,28 +38,24 @@ pub async fn validate_refresh_token(
         }
     };
 
-    // Update last_used_at timestamp
-    let mut active_model = refresh_token.clone().into_active_model();
-    active_model.last_used_at = ActiveValue::set(Some(now));
-    active_model.update(db).await.map_err(|e| AuthError {
-        message: e.to_string(),
-    })?;
+    // row gone -> revoked between find and touch
+    if !RefreshTokenRepository::touch_last_used(db, refresh_token.id)
+        .await
+        .map_err(db_auth_err)?
+    {
+        return Err(AuthError {
+            message: "Invalid or expired refresh token".to_string(),
+        });
+    }
 
     Ok(refresh_token)
 }
 
 /// Revoke a specific refresh token
 pub async fn revoke_refresh_token(db: &DatabaseConnection, token: &str) -> Result<(), AuthError> {
-    let token_hash = hash_token(token);
-
-    RefreshTokens::delete_many()
-        .filter(refresh_tokens::Column::TokenHash.eq(token_hash))
-        .exec(db)
+    RefreshTokenRepository::delete_by_hash(db, &hash_token(token))
         .await
-        .map_err(|e| AuthError {
-            message: e.to_string(),
-        })?;
-
+        .map_err(db_auth_err)?;
     Ok(())
 }
 
@@ -82,51 +64,27 @@ pub async fn revoke_all_refresh_tokens(
     db: &DatabaseConnection,
     user_id: Uuid,
 ) -> Result<(), AuthError> {
-    RefreshTokens::delete_many()
-        .filter(refresh_tokens::Column::UserId.eq(user_id))
-        .exec(db)
+    RefreshTokenRepository::delete_by_user(db, user_id)
         .await
-        .map_err(|e| AuthError {
-            message: e.to_string(),
-        })?;
-
+        .map_err(db_auth_err)?;
     Ok(())
 }
 
 /// Clean up expired refresh tokens (opportunistic cleanup)
 pub async fn cleanup_expired_tokens(db: &DatabaseConnection) -> Result<u64, DbErr> {
-    let now = Utc::now().naive_utc();
-
-    let result = RefreshTokens::delete_many()
-        .filter(refresh_tokens::Column::ExpiresAt.lt(now))
-        .exec(db)
-        .await?;
-
-    if result.rows_affected > 0 {
-        tracing::debug!(count = result.rows_affected, "cleaned up expired tokens");
+    let n = RefreshTokenRepository::delete_expired(db).await?;
+    if n > 0 {
+        tracing::debug!(count = n, "cleaned up expired tokens");
     }
-    Ok(result.rows_affected)
-}
-
-/// List all active refresh tokens for a user (for session management)
-pub async fn list_user_sessions(
-    db: &DatabaseConnection,
-    user_id: Uuid,
-) -> Result<Vec<RefreshToken>, DbErr> {
-    let now = Utc::now().naive_utc();
-
-    RefreshTokens::find()
-        .filter(refresh_tokens::Column::UserId.eq(user_id))
-        .filter(refresh_tokens::Column::ExpiresAt.gt(now))
-        .order_by_desc(refresh_tokens::Column::LastUsedAt)
-        .order_by_desc(refresh_tokens::Column::CreatedAt)
-        .all(db)
-        .await
+    Ok(n)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Utc;
+    use models::refresh_tokens::{self, Entity as RefreshTokens};
+    use sea_orm::*;
     use crate::test_helpers::*;
     use chrono::Duration;
 

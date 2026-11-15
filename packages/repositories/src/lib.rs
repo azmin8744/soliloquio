@@ -1,12 +1,14 @@
 pub mod api_key;
 pub mod asset;
 pub mod post;
+pub mod refresh_token;
 pub mod user;
 pub mod validation;
 
 pub use api_key::{ApiKeyModel, ApiKeyRepository};
 pub use asset::{ASSET_DEFAULT_PAGE_SIZE, ASSET_MAX_PAGE_SIZE, AssetModel, AssetRepository};
 pub use post::{PaginatedPosts, PostRepository, PostSortBy, SortDirection};
+pub use refresh_token::{RefreshTokenModel, RefreshTokenRepository};
 pub use user::UserRepository;
 
 #[cfg(test)]
