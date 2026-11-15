@@ -42,6 +42,10 @@ impl UserDao {
             .await
     }
 
+    pub async fn find_all(db: &DatabaseConnection) -> Result<Vec<Model>, DbErr> {
+        Users::find().order_by_asc(Column::CreatedAt).all(db).await
+    }
+
     pub async fn update<C: ConnectionTrait>(db: &C, model: ActiveModel) -> Result<Model, DbErr> {
         Entity::update(model).exec(db).await
     }

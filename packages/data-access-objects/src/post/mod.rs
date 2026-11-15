@@ -159,6 +159,21 @@ impl PostDao {
             .await
     }
 
+    /// Sets `site_id` on user's posts lacking one. Returns rows affected.
+    pub async fn assign_site_where_null<C: ConnectionTrait>(
+        conn: &C,
+        user_id: Uuid,
+        site_id: Uuid,
+    ) -> Result<u64, DbErr> {
+        let res = Posts::update_many()
+            .col_expr(Column::SiteId, sea_query::Expr::value(site_id))
+            .filter(Column::UserId.eq(user_id))
+            .filter(Column::SiteId.is_null())
+            .exec(conn)
+            .await?;
+        Ok(res.rows_affected)
+    }
+
     pub async fn search_bm25(
         db: &DatabaseConnection,
         user_id: Uuid,

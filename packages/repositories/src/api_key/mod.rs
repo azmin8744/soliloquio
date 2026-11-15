@@ -40,6 +40,15 @@ impl ApiKeyRepository {
         Ok(ApiKeyDao::delete_owned(db, id, user_id).await? > 0)
     }
 
+    /// Sets `site_id` on user's keys lacking one. Returns rows affected.
+    pub async fn assign_site_where_null<C: ConnectionTrait>(
+        conn: &C,
+        user_id: Uuid,
+        site_id: Uuid,
+    ) -> Result<u64, DbErr> {
+        ApiKeyDao::assign_site_where_null(conn, user_id, site_id).await
+    }
+
     /// Newest first.
     pub async fn list_by_user(
         db: &DatabaseConnection,
