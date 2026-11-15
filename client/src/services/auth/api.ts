@@ -118,6 +118,7 @@ const FORGOT_PASSWORD_MUTATION = `
 const RESET_PASSWORD_MUTATION = `
   mutation ResetPassword($token: String!, $newPassword: String!) {
     resetPassword(token: $token, newPassword: $newPassword) {
+      __typename
       ... on PasswordChangeSuccess { message }
       ... on ValidationErrorType { message }
       ... on AuthError { message }

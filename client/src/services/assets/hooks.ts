@@ -32,6 +32,7 @@ export function useDeleteAsset() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: UUID) => deleteAsset(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: assetKeys.lists() }),
+    // also on error: NotFoundError means card is stale
+    onSettled: () => qc.invalidateQueries({ queryKey: assetKeys.lists() }),
   });
 }

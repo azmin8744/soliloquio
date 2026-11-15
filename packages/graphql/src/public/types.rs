@@ -1,7 +1,6 @@
 use crate::utilities::markdown::{render_markdown_cached, MarkdownCache};
 use async_graphql::{Context, Object, Result, SimpleObject};
 use chrono::NaiveDateTime;
-use repositories::UserRepository;
 use services::posts;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -71,7 +70,7 @@ impl PublicPost {
     #[graphql(complexity = 3)]
     async fn author(&self, ctx: &Context<'_>) -> Result<PublicAuthor> {
         let db = ctx.data::<DatabaseConnection>().unwrap();
-        let user = UserRepository::find_by_id(db, self.user_id)
+        let user = services::users::get(db, self.user_id)
             .await
             .map_err(|e| async_graphql::Error::new(e.to_string()))?
             .ok_or_else(|| async_graphql::Error::new("Author not found"))?;

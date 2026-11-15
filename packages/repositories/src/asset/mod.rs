@@ -90,3 +90,4 @@ impl AssetRepository {
 // Re-export for cursor encoding
 pub use assets::Model as AssetModel;
 pub const ASSET_DEFAULT_PAGE_SIZE: u64 = DEFAULT_PAGE_SIZE;
+pub const ASSET_MAX_PAGE_SIZE: u64 = MAX_PAGE_SIZE;

@@ -1,8 +1,8 @@
 use crate::errors::DbError;
 use async_graphql::{Context, Object, Result, SimpleObject, Union};
-use models::{prelude::*, *};
-use sea_orm::*;
+use sea_orm::DatabaseConnection;
 use services::email::EmailService;
+use services::users;
 use services::verification_token::{create_token, TokenKind};
 
 #[derive(SimpleObject)]
@@ -31,11 +31,7 @@ impl ForgotPasswordMutation {
             message: "If that email exists, a reset link was sent".to_string(),
         });
 
-        let user = match Users::find()
-            .filter(users::Column::Email.eq(&email))
-            .one(db)
-            .await
-        {
+        let user = match users::find_by_email(db, &email).await {
             Ok(Some(u)) => u,
             Ok(None) => return Ok(ok),
             Err(e) => return Ok(ForgotPasswordResult::DbError(DbError { message: e.to_string() })),

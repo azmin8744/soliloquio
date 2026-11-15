@@ -2,11 +2,11 @@ use super::types::{PublicAuthor, PublicPost};
 use crate::types::sort::SortDirection;
 use async_graphql::connection::{Connection, Edge, EmptyFields};
 use async_graphql::{Context, Enum, Object, Result, SimpleObject};
-use models::users;
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
 use services::api_keys as api_key_service;
 use services::posts;
+use services::users;
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 pub enum PublicPostSortBy {
@@ -143,8 +143,7 @@ impl PublicQueryRoot {
     async fn author(&self, ctx: &Context<'_>) -> Result<PublicAuthor> {
         let user_id = require_user(ctx).await?;
         let db = ctx.data::<DatabaseConnection>().unwrap();
-        let user = users::Entity::find_by_id(user_id)
-            .one(db)
+        let user = users::get(db, user_id)
             .await
             .map_err(|e| async_graphql::Error::new(e.to_string()))?
             .ok_or_else(|| async_graphql::Error::new("User not found"))?;
@@ -153,5 +152,43 @@ impl PublicQueryRoot {
             display_name: user.display_name,
             bio: user.bio,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PublicApiKey;
+    use crate::public::build_public_schema;
+    use crate::test_helpers::*;
+    use crate::utilities::markdown::MarkdownCache;
+    use async_graphql::Request;
+    use services::api_keys;
+
+    #[tokio::test]
+    async fn test_author_returns_key_owner_profile() {
+        let db = setup_test_db().await;
+        let schema = build_public_schema(db.clone(), MarkdownCache::new());
+        let email = generate_unique_email("public_author");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let (raw, hash) = api_keys::generate();
+        api_keys::create(&db, user.id, "t".into(), hash).await.unwrap();
+
+        let res = schema
+            .execute(Request::new("{ author { id displayName } }").data(PublicApiKey(raw)))
+            .await;
+        let data = res.data.into_json().unwrap();
+
+        assert_eq!(data["author"]["id"], user.id.to_string());
+        cleanup_test_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn test_author_without_key_errors() {
+        let db = setup_test_db().await;
+        let schema = build_public_schema(db, MarkdownCache::new());
+
+        let res = schema.execute(Request::new("{ author { id } }")).await;
+
+        assert_eq!(res.errors[0].message, "Missing API key");
     }
 }

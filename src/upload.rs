@@ -2,10 +2,9 @@ use actix_multipart::Multipart;
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures::StreamExt;
 use sea_orm::DatabaseConnection;
-use services::assets::StorageDriver;
+use services::assets::{AssetError, StorageDriver};
 use services::authentication::{authenticator::get_user, token::Token};
 use std::sync::Arc;
-use uuid::Uuid;
 
 fn get_token(req: &HttpRequest) -> Option<Token> {
     if let Some(v) = req.headers().get("Authorization") {
@@ -99,26 +98,26 @@ pub async fn upload(
             }
         }
 
-        let asset_id = Uuid::new_v4();
-        let original_size = match services::assets::process_and_store(&bytes, asset_id, &driver).await {
-            Ok(s) => s,
-            Err(e) => return HttpResponse::UnprocessableEntity().json(serde_json::json!({"error": e})),
-        };
-
-        let asset = match repositories::AssetRepository::create(
+        let asset = match services::assets::create(
             db.get_ref(),
-            asset_id,
+            &driver,
             user.id,
+            &bytes,
             original_filename,
             content_type.clone(),
-            original_size as i64,
         )
         .await
         {
             Ok(a) => a,
-            Err(e) => return HttpResponse::InternalServerError().json(serde_json::json!({"error": e.to_string()})),
+            Err(AssetError::Invalid(e)) => {
+                return HttpResponse::UnprocessableEntity().json(serde_json::json!({"error": e}))
+            }
+            Err(e) => {
+                return HttpResponse::InternalServerError().json(serde_json::json!({"error": e.to_string()}))
+            }
         };
 
+        let asset_id = asset.id;
         let base = format!("{asset_id}");
         let urls = serde_json::json!({
             "thumbnail": driver.url(&format!("{base}/thumbnail.webp")),

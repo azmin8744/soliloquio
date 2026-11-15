@@ -23,4 +23,3 @@ tracing-actix-web = "0.7"
 models = { path = "./packages/models" }
 graphql = { path = "./packages/graphql" }
 services = { path = "./packages/services" }
-repositories = { path = "./packages/repositories" }

@@ -1,18 +1,23 @@
-use super::validation_errors_to_message;
 use crate::errors::{AuthError, DbError, ValidationErrorType};
-use crate::authenticated::mutations::input_validators::SignInInput;
 use crate::types::authorized_user::AuthorizedUser;
 use crate::utilities::cookies::set_auth_cookies;
-use argon2::{
-    password_hash::{PasswordHash, PasswordVerifier},
-    Argon2,
-};
-use async_graphql::{Context, Object, Result, Union};
-use repositories::UserRepository;
-use sea_orm::*;
+use async_graphql::{Context, InputObject, Object, Result, Union};
+use sea_orm::DatabaseConnection;
 use services::authentication::refresh_token::{cleanup_expired_tokens, create_refresh_token};
 use services::authentication::token::generate_token;
-use services::validation::input_validator::InputValidator;
+use services::users::{self, UserError};
+
+#[derive(InputObject)]
+struct SignInInput {
+    email: String,
+    password: String,
+}
+
+impl From<SignInInput> for users::SignInInput {
+    fn from(i: SignInInput) -> Self {
+        users::SignInInput { email: i.email, password: i.password }
+    }
+}
 
 #[derive(Union)]
 pub enum SignInResult {
@@ -20,6 +25,17 @@ pub enum SignInResult {
     ValidationError(ValidationErrorType),
     AuthError(AuthError),
     DbError(DbError),
+}
+
+fn user_error_to_result(e: UserError) -> SignInResult {
+    let message = e.to_string();
+    match e {
+        UserError::Validation(_) | UserError::InvalidCredentials => {
+            SignInResult::ValidationError(ValidationErrorType { message })
+        }
+        UserError::Db(_) => SignInResult::DbError(DbError { message }),
+        _ => SignInResult::AuthError(AuthError { message }),
+    }
 }
 
 #[derive(Default)]
@@ -30,41 +46,15 @@ impl SignInMutation {
     async fn sign_in(&self, ctx: &Context<'_>, input: SignInInput) -> Result<SignInResult> {
         let db = ctx.data::<DatabaseConnection>().unwrap();
 
-        if let Err(validation_errors) = input.validate() {
-            return Ok(SignInResult::ValidationError(ValidationErrorType {
-                message: validation_errors_to_message(validation_errors),
-            }));
-        }
-
-        let user = match UserRepository::find_by_email_for_login(db, &input.email).await {
-            Ok(Some(user)) => user,
-            Ok(None) => {
-                tracing::warn!("signin failed: email not found");
-                return Ok(SignInResult::ValidationError(ValidationErrorType {
-                    message: "Email or password incorrect".to_string(),
-                }));
-            }
-            Err(e) => return Ok(SignInResult::DbError(DbError { message: e.to_string() })),
-        };
-
-        let parsed_hash = match PasswordHash::new(&user.password) {
-            Ok(hash) => hash,
-            Err(_) => {
-                return Ok(SignInResult::AuthError(AuthError {
-                    message: "Invalid password hash in database".to_string(),
-                }))
+        let user = match users::authenticate(db, input.into()).await {
+            Ok(u) => u,
+            Err(e) => {
+                if e == UserError::InvalidCredentials {
+                    tracing::warn!("signin failed: bad credentials");
+                }
+                return Ok(user_error_to_result(e));
             }
         };
-
-        if Argon2::default()
-            .verify_password(&input.password.into_bytes(), &parsed_hash)
-            .is_err()
-        {
-            tracing::warn!("signin failed: wrong password");
-            return Ok(SignInResult::ValidationError(ValidationErrorType {
-                message: "Email or password incorrect".to_string(),
-            }));
-        }
 
         let refresh_token = match create_refresh_token(db, user.id, None).await {
             Ok(token) => token,
@@ -91,7 +81,7 @@ impl SignInMutation {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use sea_orm::*;
     use crate::test_helpers::*;
     use async_graphql::Request;
     use models::refresh_tokens::{self, Entity as RefreshTokens};

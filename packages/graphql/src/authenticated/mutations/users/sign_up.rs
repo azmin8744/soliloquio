@@ -1,22 +1,25 @@
-use super::validation_errors_to_message;
 use crate::config::SingleUserMode;
 use crate::errors::{AuthError, DbError, ValidationErrorType};
-use crate::authenticated::mutations::input_validators::SignUpInput;
 use crate::types::authorized_user::AuthorizedUser;
 use crate::utilities::cookies::set_auth_cookies;
-use argon2::{
-    password_hash::{rand_core::OsRng, PasswordHasher, SaltString},
-    Argon2,
-};
-use async_graphql::{Context, Object, Result, Union};
-use repositories::UserRepository;
-use sea_orm::entity::prelude::Uuid;
-use sea_orm::*;
+use async_graphql::{Context, InputObject, Object, Result, Union};
+use sea_orm::DatabaseConnection;
 use services::authentication::refresh_token::{cleanup_expired_tokens, create_refresh_token};
 use services::authentication::token::generate_token;
 use services::email::EmailService;
-use services::validation::input_validator::InputValidator;
-use services::verification_token::{create_token, TokenKind};
+use services::users::{self, UserError};
+
+#[derive(InputObject)]
+struct SignUpInput {
+    email: String,
+    password: String,
+}
+
+impl From<SignUpInput> for users::SignUpInput {
+    fn from(i: SignUpInput) -> Self {
+        users::SignUpInput { email: i.email, password: i.password }
+    }
+}
 
 #[derive(Union)]
 pub enum SignUpResult {
@@ -26,6 +29,15 @@ pub enum SignUpResult {
     DbError(DbError),
 }
 
+fn user_error_to_result(e: UserError) -> SignUpResult {
+    let message = e.to_string();
+    match e {
+        UserError::Validation(_) => SignUpResult::ValidationError(ValidationErrorType { message }),
+        UserError::Db(_) => SignUpResult::DbError(DbError { message }),
+        _ => SignUpResult::AuthError(AuthError { message }),
+    }
+}
+
 #[derive(Default)]
 pub struct SignUpMutation;
 
@@ -33,45 +45,19 @@ pub struct SignUpMutation;
 impl SignUpMutation {
     async fn sign_up(&self, ctx: &Context<'_>, input: SignUpInput) -> Result<SignUpResult> {
         let db = ctx.data::<DatabaseConnection>().unwrap();
-
-        if let Err(validation_errors) = input.validate() {
-            return Ok(SignUpResult::ValidationError(ValidationErrorType {
-                message: validation_errors_to_message(validation_errors),
-            }));
-        }
-
         let single_user_mode = ctx.data::<SingleUserMode>().map(|s| s.0).unwrap_or(false);
-        if single_user_mode {
-            let count = UserRepository::count(db).await.unwrap_or(0);
-            if count >= 1 {
-                return Ok(SignUpResult::AuthError(AuthError {
-                    message: "Registration is disabled".to_string(),
-                }));
-            }
-        }
 
-        let salt = SaltString::generate(&mut OsRng);
-        let argon2 = Argon2::default();
-        let password_hash = match argon2.hash_password(&input.password.into_bytes(), &salt) {
-            Ok(hash) => hash.to_string(),
-            Err(_) => {
-                return Ok(SignUpResult::AuthError(AuthError {
-                    message: "Failed to hash password".to_string(),
-                }))
-            }
-        };
-
-        let res = match UserRepository::create(db, Uuid::new_v4(), input.email, password_hash).await {
-            Ok(user) => user,
+        let user = match users::sign_up(db, input.into(), single_user_mode).await {
+            Ok(u) => u,
             Err(e) => {
-                tracing::warn!("signup DB error");
-                return Ok(SignUpResult::DbError(DbError {
-                    message: e.to_string(),
-                }));
+                if matches!(e, UserError::Db(_)) {
+                    tracing::warn!("signup DB error");
+                }
+                return Ok(user_error_to_result(e));
             }
         };
 
-        let refresh_token = match create_refresh_token(db, res.id, None).await {
+        let refresh_token = match create_refresh_token(db, user.id, None).await {
             Ok(token) => token,
             Err(e) => {
                 return Ok(SignUpResult::AuthError(AuthError {
@@ -83,21 +69,14 @@ impl SignUpMutation {
         let _ = cleanup_expired_tokens(db).await;
 
         if let Ok(email_service) = ctx.data::<EmailService>() {
-            match create_token(db, res.id, TokenKind::EmailVerification, 86400).await {
-                Ok(raw_token) => {
-                    if let Err(e) = email_service.send_email_verification(&res.email, &raw_token).await {
-                        tracing::warn!(user_id = %res.id, error = %e, "failed to send verification email");
-                    }
-                }
-                Err(e) => tracing::warn!(user_id = %res.id, error = %e.message, "failed to create verification token"),
-            }
+            users::send_verification_email(db, email_service, user.id, &user.email).await;
         }
 
-        let access_token = generate_token(&res);
+        let access_token = generate_token(&user);
 
         set_auth_cookies(ctx, &access_token, &refresh_token);
 
-        tracing::info!(user_id = %res.id, "signup success");
+        tracing::info!(user_id = %user.id, "signup success");
         Ok(SignUpResult::AuthorizedUser(AuthorizedUser {
             token: access_token,
             refresh_token,
@@ -107,7 +86,7 @@ impl SignUpMutation {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use sea_orm::*;
     use crate::test_helpers::*;
     use async_graphql::Request;
     use models::refresh_tokens::{self, Entity as RefreshTokens};
