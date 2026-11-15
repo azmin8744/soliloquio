@@ -152,24 +152,23 @@ pub async fn list(
     Ok((rows, has_next))
 }
 
-/// Ownership-checked; storage cleanup is best effort.
+/// Row first (user-scoped = ownership check), then best-effort storage
+/// cleanup: a failure leaves orphan files, never a row without files.
 pub async fn delete(
     db: &DatabaseConnection,
     driver: &StorageDriver,
     user_id: Uuid,
     id: Uuid,
 ) -> Result<Uuid, AssetError> {
-    match AssetRepository::get(db, user_id, id).await {
-        Ok(Some(_)) => {}
-        Ok(None) => return Err(AssetError::NotFound),
-        Err(e) => return Err(AssetError::Db(e)),
+    let deleted = AssetRepository::delete(db, user_id, id)
+        .await
+        .map_err(AssetError::Db)?;
+    if !deleted {
+        return Err(AssetError::NotFound);
     }
     if let Err(e) = driver.delete_dir(&id.to_string()).await {
         tracing::warn!("storage delete_dir failed: {e}");
     }
-    AssetRepository::delete(db, user_id, id)
-        .await
-        .map_err(AssetError::Db)?;
     Ok(id)
 }
 
@@ -201,6 +200,28 @@ mod tests {
         assert_eq!(delete(&db, &driver(), other.id, a.id).await, Err(AssetError::NotFound));
         assert_eq!(delete(&db, &driver(), owner.id, a.id).await, Ok(a.id));
         assert_eq!(delete(&db, &driver(), owner.id, a.id).await, Err(AssetError::NotFound));
+
+        cleanup_test_user(&db, owner.id).await;
+        cleanup_test_user(&db, other.id).await;
+    }
+
+    #[tokio::test]
+    async fn test_delete_removes_row_and_files_only_for_owner() {
+        let db = setup_test_db().await;
+        let owner = create_test_user(&db, &format!("asset_files_o_{}@example.com", Uuid::new_v4()), "x").await;
+        let other = create_test_user(&db, &format!("asset_files_x_{}@example.com", Uuid::new_v4()), "x").await;
+        let d = driver();
+        let a = insert(&db, owner.id).await;
+        let key = format!("{}/thumbnail.webp", a.id);
+        d.put(&key, vec![1]).await.unwrap();
+
+        // non-owner: nothing touched
+        assert_eq!(delete(&db, &d, other.id, a.id).await, Err(AssetError::NotFound));
+        assert!(d.get(&key).await.is_ok());
+
+        assert_eq!(delete(&db, &d, owner.id, a.id).await, Ok(a.id));
+        assert!(d.get(&key).await.is_err());
+        assert_eq!(AssetRepository::get(&db, owner.id, a.id).await, Ok(None));
 
         cleanup_test_user(&db, owner.id).await;
         cleanup_test_user(&db, other.id).await;
