@@ -5,6 +5,8 @@ mod update;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use models::posts::{self, Column, Model};
+
+pub use models::posts::Model as PostModel;
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::sea_query::Expr;
 use sea_orm::*;

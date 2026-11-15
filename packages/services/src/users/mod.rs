@@ -7,7 +7,7 @@ use argon2::{
     Argon2,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
 };
-use models::users::Model;
+use repositories::UserModel as Model;
 use repositories::UserRepository;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use std::fmt;

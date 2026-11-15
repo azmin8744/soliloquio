@@ -1,5 +1,5 @@
 use crate::authentication::token::Token;
-use models::users::Model;
+use repositories::UserModel as Model;
 use repositories::UserRepository;
 use sea_orm::DatabaseConnection;
 use std::fmt;
