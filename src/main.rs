@@ -1,3 +1,6 @@
+// async-graphql Mutations future layout exceeds default 128
+#![recursion_limit = "256"]
+
 use actix_cors::Cors;
 use actix_web::{guard, web, App, HttpRequest, HttpResponse, HttpServer, Result};
 use async_graphql::{http::GraphiQLSource, Schema};

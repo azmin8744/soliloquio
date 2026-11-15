@@ -3,7 +3,7 @@ pub use local::LocalStorageDriver;
 
 use image::imageops::FilterType;
 use image::ImageFormat;
-use models::assets::Model;
+use repositories::AssetModel as Model;
 use repositories::AssetRepository;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;

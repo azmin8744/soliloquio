@@ -3,15 +3,16 @@
 ## Overview
 The `packages/services` package holds business logic: posts, auth/tokens, API keys, verification tokens, email, asset storage and validation. Its modules are plain async functions that take a `&DatabaseConnection`.
 
--   **Dependencies**: `services` → `repositories` → `models`. `repositories` must not depend on `services`, because that would create a crate cycle.
--   **Migrated modules**: `posts`, `users` and `assets` go through `repositories`. `graphql` (and `src/upload.rs`) call only `services`.
--   **Not yet migrated**: `authentication`, `api_keys` and `verification_token` still use SeaORM entities directly inside services.
+-   **Dependencies**: `services` → `repositories` → `data-access-objects` → `models`. `repositories` must not depend on `services`, because that would create a crate cycle.
+-   **Persistence only via `repositories`**: Every module reads and writes through a repository (`UserRepository`, `PostRepository`, `AssetRepository`, `ApiKeyRepository`, `RefreshTokenRepository`, `VerificationTokenRepository`). `graphql` (and `src/upload.rs`) call only `services`.
+-   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
+-   **`sea_orm`** stays a dependency, for `DatabaseConnection`, `DbErr` and transactions.
 
 ## Module Structure
 Modules exported from `lib.rs`:
 
 -   **`posts`**: Wraps `PostRepository`.
-    -   Writes (`create`, `update`, `delete`) take a `&users::Model`, enforce email verification and validate a `PostInput`. Length limits are counted in chars, not bytes.
+    -   Writes (`create`, `update`, `delete`) take a `&UserModel`, enforce email verification and validate a `PostInput`. Length limits are counted in chars, not bytes.
     -   Reads: `list`, `search` and `get` for the owner; `list_published`, `search_published`, `get_published(_by_slug)` and `prev/next_published` for the public API.
     -   `update` and `delete` check ownership first and return `NotFound` if the post is missing.
     -   Errors are returned as `PostError { EmailNotVerified, NotFound, Validation, Db }`.
@@ -26,11 +27,13 @@ Modules exported from `lib.rs`:
 
 -   **`authentication`**:
     -   `token`: JWT `Token` (claims, expiry, user id, jti), plus `generate_token`, `generate_refresh_token` and `hash_token` (SHA256).
-    -   `refresh_token`: Create, validate and revoke refresh tokens, including revoke-all, cleanup of expired tokens and session listing. Tokens are stored hashed in `refresh_tokens`.
+    -   `refresh_token`: Create, validate and revoke refresh tokens, including revoke-all and cleanup of expired tokens. Tokens are stored hashed in `refresh_tokens`.
     -   `authenticator`: `get_user(db, token)` resolves the user from an access token.
     -   `claims`: The JWT claims struct.
 -   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `validate` returns the owning user's id.
 -   **`verification_token`**: Defines `create_token`, `consume_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
+    -   `consume_token` marks the token used with one conditional UPDATE (`used_at IS NULL AND expires_at > now`), so a token can't be used twice. Unknown, used and expired tokens all return the same `Invalid` error.
+    -   It takes any `ConnectionTrait`. `users::reset_password` and `users::verify_email` consume the token and apply the user update in one transaction, so a failed update leaves the token usable.
 -   **`email`**: `EmailService`, which sends over SMTP via `lettre`. `from_env` reads `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER` and `SMTP_PASSWORD`. It sends password-reset and verification mails.
 -   **`assets`**: The `StorageDriver` enum (currently only `Local(LocalStorageDriver)`) and `process_and_store`, which decodes an image and stores resized WebP variants.
     -   `create` (process + store + insert), `list` (keyset paging, returns `has_next`), `delete` (ownership → `NotFound`, best-effort storage cleanup).
@@ -46,7 +49,7 @@ Modules exported from `lib.rs`:
 1.  A `graphql` resolver receives the request.
 2.  The resolver converts its GraphQL input into the service's input struct (`From`).
 3.  The resolver calls a service function, e.g. `users::sign_up(...)` or `api_keys::validate(db, key)`. Input validation happens inside the service. Resolvers pull `DatabaseConnection`, `EmailService` and `StorageDriver` from the GraphQL context and pass them in.
-4.  The service applies business rules, then reads and writes data. `posts`, `users` and `assets` do this via `repositories`; `authentication`, `api_keys` and `verification_token` still use SeaORM entities. It returns a domain result or error.
+4.  The service applies business rules, then reads and writes data via `repositories`. It returns a domain result or error.
 5.  The resolver maps the result or error to GraphQL types.
 
 ## Key Patterns and Design Decisions
@@ -59,7 +62,7 @@ Modules exported from `lib.rs`:
     -   `AssetError`: asset operations.
     -   `AuthError`: token errors.
     -   `AuthenticationError`, which wraps `BadCredentialsError` and `DbError`.
-    -   `TokenError`: verification tokens.
+    -   `TokenError { Invalid, Db }`: verification tokens.
     -   `PasswordValidationError`: password rule failures.
     -   `StorageError`: asset storage failures.
 

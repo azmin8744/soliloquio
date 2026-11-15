@@ -4,7 +4,7 @@ use chrono::{DateTime, Duration, NaiveDateTime, Utc};
 use jsonwebtoken::{
     decode, encode, errors::Error, DecodingKey, EncodingKey, Header, TokenData, Validation,
 };
-use models::users::Model as User;
+use repositories::UserModel as User;
 use sha2::{Digest, Sha256};
 use std::{env, fmt};
 use uuid::Uuid;

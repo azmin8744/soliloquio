@@ -1,6 +1,5 @@
 use chrono::NaiveDateTime;
-use models::posts::Model;
-use models::users;
+use repositories::{PostModel as Model, UserModel};
 use repositories::PostRepository;
 use sea_orm::DatabaseConnection;
 use std::fmt;
@@ -70,7 +69,7 @@ async fn require_owned(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Resu
     }
 }
 
-fn require_verified(user: &users::Model) -> Result<(), PostError> {
+fn require_verified(user: &UserModel) -> Result<(), PostError> {
     match user.email_verified_at {
         Some(_) => Ok(()),
         None => Err(PostError::EmailNotVerified),
@@ -79,7 +78,7 @@ fn require_verified(user: &users::Model) -> Result<(), PostError> {
 
 pub async fn create(
     db: &DatabaseConnection,
-    user: &users::Model,
+    user: &UserModel,
     input: PostInput,
 ) -> Result<Model, PostError> {
     require_verified(user)?;
@@ -100,7 +99,7 @@ pub async fn create(
 
 pub async fn update(
     db: &DatabaseConnection,
-    user: &users::Model,
+    user: &UserModel,
     id: Uuid,
     input: PostInput,
 ) -> Result<Model, PostError> {
@@ -124,7 +123,7 @@ pub async fn update(
 
 pub async fn delete(
     db: &DatabaseConnection,
-    user: &users::Model,
+    user: &UserModel,
     id: Uuid,
 ) -> Result<Uuid, PostError> {
     require_verified(user)?;
@@ -286,7 +285,7 @@ mod tests {
 
     #[test]
     fn test_require_verified() {
-        let mut user = users::Model {
+        let mut user = UserModel {
             id: Uuid::new_v4(),
             email: "a@example.com".into(),
             password: String::new(),

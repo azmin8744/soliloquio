@@ -5,6 +5,8 @@ use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
 use crate::validation::ActiveModelValidator;
 
+pub use models::users::Model as UserModel;
+
 pub struct UserRepository;
 
 impl UserRepository {
