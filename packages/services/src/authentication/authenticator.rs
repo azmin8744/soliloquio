@@ -1,6 +1,7 @@
 use crate::authentication::token::Token;
-use models::users::{Entity as users, Model};
-use sea_orm::*;
+use models::users::Model;
+use repositories::UserRepository;
+use sea_orm::DatabaseConnection;
 use std::fmt;
 
 #[derive(Debug)]
@@ -27,14 +28,6 @@ impl From<crate::authentication::AuthError> for AuthenticationError {
     }
 }
 
-impl From<sea_orm::DbErr> for AuthenticationError {
-    fn from(e: sea_orm::DbErr) -> Self {
-        AuthenticationError::DbError(DbError {
-            message: e.to_string(),
-        })
-    }
-}
-
 impl fmt::Display for AuthenticationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -53,7 +46,9 @@ pub async fn get_user(db: &DatabaseConnection, token: &Token) -> Result<Model, A
         }
     };
 
-    let user = users::find_by_id(user_id).one(db).await?;
+    let user = UserRepository::find_by_id(db, user_id)
+        .await
+        .map_err(|e| AuthenticationError::DbError(DbError { message: e.to_string() }))?;
     match user {
         Some(u) => Ok(u),
         None => {
