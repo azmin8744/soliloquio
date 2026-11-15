@@ -21,6 +21,7 @@ base64 = "0.22"
 tracing = "0.1"
 lettre = { version = "0.11", default-features = false, features = ["tokio1", "smtp-transport", "builder", "native-tls", "tokio1-native-tls"] }
 image = { version = "0.25", features = ["webp"] }
+argon2 = { version = "0.5.3", features = ["default"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

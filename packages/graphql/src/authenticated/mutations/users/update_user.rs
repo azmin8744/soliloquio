@@ -1,14 +1,11 @@
-use super::validation_errors_to_message;
 use crate::errors::{AuthError, DbError, ValidationErrorType};
 use crate::authenticated::mutations::input_validators::UpdateUserInput;
 use crate::types::user::User;
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Object, Result, Union};
-use repositories::UserRepository;
-use sea_orm::*;
+use sea_orm::DatabaseConnection;
 use services::email::EmailService;
-use services::validation::input_validator::InputValidator;
-use services::verification_token::{create_token, TokenKind};
+use services::users::{self, UserError};
 
 #[derive(Union)]
 pub enum UpdateUserResult {
@@ -16,6 +13,15 @@ pub enum UpdateUserResult {
     ValidationError(ValidationErrorType),
     AuthError(AuthError),
     DbError(DbError),
+}
+
+fn user_error_to_result(e: UserError) -> UpdateUserResult {
+    let message = e.to_string();
+    match e {
+        UserError::Validation(_) => UpdateUserResult::ValidationError(ValidationErrorType { message }),
+        UserError::Db(_) => UpdateUserResult::DbError(DbError { message }),
+        _ => UpdateUserResult::AuthError(AuthError { message }),
+    }
 }
 
 #[derive(Default)]
@@ -37,65 +43,26 @@ impl UpdateUserMutation {
             Err(e) => return Ok(UpdateUserResult::AuthError(AuthError { message: e.to_string() })),
         };
 
-        if let Err(validation_errors) = input.validate() {
-            return Ok(UpdateUserResult::ValidationError(ValidationErrorType {
-                message: validation_errors_to_message(validation_errors),
-            }));
-        }
-
-        if let Ok(Some(existing)) = UserRepository::find_by_email(db, &input.email).await {
-            if existing.id != current_user.id {
-                return Ok(UpdateUserResult::AuthError(AuthError {
-                    message: "Email already in use".to_string(),
-                }));
-            }
-        }
-
-        let user_id = current_user.id;
-        let email_changed = current_user.email != input.email;
-        let updated =
-            match UserRepository::update_email(db, current_user, input.email.clone(), email_changed)
-                .await
-            {
-                Ok(u) => u,
-                Err(e) => return Ok(UpdateUserResult::DbError(DbError { message: e.to_string() })),
-            };
+        let (user, email_changed) = match users::update(db, &current_user, input.into()).await {
+            Ok(r) => r,
+            Err(e) => return Ok(user_error_to_result(e)),
+        };
 
         if email_changed {
             if let Ok(email_service) = ctx.data::<EmailService>() {
-                match create_token(db, user_id, TokenKind::EmailVerification, 86400).await {
-                    Ok(raw_token) => {
-                        if let Err(e) = email_service
-                            .send_email_verification(&input.email, &raw_token)
-                            .await
-                        {
-                            tracing::warn!(user_id = %user_id, error = %e, "failed to send verification email after email change");
-                        }
-                    }
-                    Err(e) => tracing::warn!(user_id = %user_id, error = %e.message, "failed to create verification token"),
-                }
+                users::send_verification_email(db, email_service, user.id, &user.email).await;
             }
         }
 
-        let has_profile_update = input.display_name.is_some() || input.bio.is_some();
-        let final_user = if has_profile_update {
-            match UserRepository::update_profile(db, user_id, input.display_name, input.bio).await {
-                Ok(u) => u,
-                Err(e) => return Ok(UpdateUserResult::DbError(DbError { message: e.to_string() })),
-            }
-        } else {
-            updated
-        };
-
-        tracing::info!(user_id = %user_id, "user updated");
+        tracing::info!(user_id = %user.id, "user updated");
         Ok(UpdateUserResult::User(User {
-            id: final_user.id,
-            email: final_user.email,
-            email_verified_at: final_user.email_verified_at,
-            display_name: final_user.display_name,
-            bio: final_user.bio,
-            created_at: final_user.created_at,
-            updated_at: final_user.updated_at,
+            id: user.id,
+            email: user.email,
+            email_verified_at: user.email_verified_at,
+            display_name: user.display_name,
+            bio: user.bio,
+            created_at: user.created_at,
+            updated_at: user.updated_at,
         }))
     }
 }

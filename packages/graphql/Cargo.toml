@@ -14,7 +14,6 @@ uuid = { version = "1.9.1", features = [ "v4", "fast-rng", "macro-diagnostics" ]
 models = { path = "../models" }
 services = { path = "../services" }
 password-hash = { version = "0.6.0", default-features = false, features = ["rand_core"] }
-argon2 = { version = "0.5.3", features = ["default"] }
 futures-util = "0.3.0"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
@@ -28,3 +27,4 @@ repositories = { path = "../repositories" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 dotenvy = "0.15"
 jsonwebtoken = { version = "10.0.0", features = ["use_pem", "rust_crypto"] }
+argon2 = { version = "0.5.3", features = ["default"] }

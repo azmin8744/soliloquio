@@ -4,7 +4,7 @@ use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Object, Result, Union};
 use sea_orm::DatabaseConnection;
 use services::email::EmailService;
-use services::verification_token::{create_token, TokenKind};
+use services::users;
 
 #[derive(Union)]
 pub enum ResendVerificationEmailResult {
@@ -43,17 +43,7 @@ impl ResendVerificationEmailMutation {
         }
 
         if let Ok(email_service) = ctx.data::<EmailService>() {
-            match create_token(db, user.id, TokenKind::EmailVerification, 86400).await {
-                Ok(raw_token) => {
-                    if let Err(e) = email_service
-                        .send_email_verification(&user.email, &raw_token)
-                        .await
-                    {
-                        tracing::warn!(user_id = %user.id, error = %e, "failed to resend verification email");
-                    }
-                }
-                Err(e) => tracing::warn!(user_id = %user.id, error = %e.message, "failed to create verification token"),
-            }
+            users::send_verification_email(db, email_service, user.id, &user.email).await;
         }
 
         Ok(ResendVerificationEmailResult::EmailVerifySuccess(

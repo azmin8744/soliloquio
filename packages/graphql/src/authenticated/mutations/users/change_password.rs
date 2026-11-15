@@ -1,16 +1,9 @@
-use super::validation_errors_to_message;
 use crate::errors::{AuthError, DbError, ValidationErrorType};
 use crate::authenticated::mutations::input_validators::ChangePasswordInput;
 use crate::utilities::requires_auth::RequiresAuth;
-use argon2::{
-    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
-    Argon2,
-};
 use async_graphql::{Context, Object, Result, SimpleObject, Union};
-use repositories::UserRepository;
-use sea_orm::*;
-use services::authentication::refresh_token::{cleanup_expired_tokens, revoke_all_refresh_tokens};
-use services::validation::input_validator::InputValidator;
+use sea_orm::DatabaseConnection;
+use services::users::{self, UserError};
 
 #[derive(SimpleObject)]
 pub struct PasswordChangeSuccess {
@@ -23,6 +16,17 @@ pub enum ChangePasswordResult {
     ValidationError(ValidationErrorType),
     AuthError(AuthError),
     DbError(DbError),
+}
+
+fn user_error_to_result(e: UserError) -> ChangePasswordResult {
+    let message = e.to_string();
+    match e {
+        UserError::Validation(_) => {
+            ChangePasswordResult::ValidationError(ValidationErrorType { message })
+        }
+        UserError::Db(_) => ChangePasswordResult::DbError(DbError { message }),
+        _ => ChangePasswordResult::AuthError(AuthError { message }),
+    }
 }
 
 #[derive(Default)]
@@ -48,65 +52,11 @@ impl ChangePasswordMutation {
             }
         };
 
-        if let Err(validation_errors) = input.validate() {
-            return Ok(ChangePasswordResult::ValidationError(ValidationErrorType {
-                message: validation_errors_to_message(validation_errors),
-            }));
+        if let Err(e) = users::change_password(db, &current_user, input.into()).await {
+            return Ok(user_error_to_result(e));
         }
 
-        let parsed_hash = match PasswordHash::new(&current_user.password) {
-            Ok(hash) => hash,
-            Err(_) => {
-                return Ok(ChangePasswordResult::AuthError(AuthError {
-                    message: "Invalid password hash in database".to_string(),
-                }));
-            }
-        };
-
-        if Argon2::default()
-            .verify_password(&input.current_password.into_bytes(), &parsed_hash)
-            .is_err()
-        {
-            return Ok(ChangePasswordResult::ValidationError(ValidationErrorType {
-                message: "Current password is incorrect".to_string(),
-            }));
-        }
-
-        if Argon2::default()
-            .verify_password(&input.new_password.clone().into_bytes(), &parsed_hash)
-            .is_ok()
-        {
-            return Ok(ChangePasswordResult::ValidationError(ValidationErrorType {
-                message: "New password must be different from current password".to_string(),
-            }));
-        }
-
-        let salt = SaltString::generate(&mut OsRng);
-        let argon2 = Argon2::default();
-        let new_password_hash = match argon2.hash_password(&input.new_password.into_bytes(), &salt) {
-            Ok(hash) => hash.to_string(),
-            Err(_) => {
-                return Ok(ChangePasswordResult::AuthError(AuthError {
-                    message: "Failed to hash new password".to_string(),
-                }));
-            }
-        };
-
-        let user_id = current_user.id;
-        if let Err(e) = UserRepository::update_password(db, user_id, new_password_hash).await {
-            return Ok(ChangePasswordResult::DbError(DbError { message: e.to_string() }));
-        }
-
-        match revoke_all_refresh_tokens(db, user_id).await {
-            Ok(_) => {}
-            Err(_) => {
-                tracing::warn!("failed to revoke refresh tokens on password change");
-            }
-        }
-
-        let _ = cleanup_expired_tokens(db).await;
-
-        tracing::info!(user_id = %user_id, "password changed");
+        tracing::info!(user_id = %current_user.id, "password changed");
         Ok(ChangePasswordResult::PasswordChangeSuccess(PasswordChangeSuccess {
             message: "Password changed successfully. Please sign in again on other devices."
                 .to_string(),

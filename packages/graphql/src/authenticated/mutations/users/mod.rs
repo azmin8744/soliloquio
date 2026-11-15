@@ -17,17 +17,6 @@ mod revoke_api_key;
 pub use change_password::PasswordChangeSuccess;
 pub use verify_email::EmailVerifySuccess;
 
-pub(super) fn validation_errors_to_message(
-    errors: services::validation::input_validator::ValidationErrors,
-) -> String {
-    errors
-        .values()
-        .flatten()
-        .cloned()
-        .collect::<Vec<String>>()
-        .join(", ")
-}
-
 #[derive(MergedObject, Default)]
 pub struct UserMutation(
     sign_up::SignUpMutation,
