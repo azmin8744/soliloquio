@@ -13,7 +13,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Build and Run
 - `cargo build` - Build the main application and all workspace packages
-- `cargo run` - Start the GraphQL server at http://localhost:8000
+- `overmind start` - Start backend (:8000) + frontend (:3000) from `Procfile`; loads `.env`
+- `cargo run` - Start the GraphQL server only, at http://localhost:8000 (needs `.env` exported; app doesn't read it)
 - `cargo test` - Run all tests across workspace packages
 - `make graphql_schema` - Generate schema.graphql from GraphQL types
 

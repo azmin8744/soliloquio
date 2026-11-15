@@ -16,7 +16,7 @@ Write and publish posts in markdown. Expose them through a public API so any fro
 
 ## Quick start
 
-**Prerequisites:** [Rust](https://rustup.rs), [Docker](https://docs.docker.com/get-docker/), [Node.js 24+](https://nodejs.org) with pnpm (`corepack enable`)
+**Prerequisites:** [Rust](https://rustup.rs), [Docker](https://docs.docker.com/get-docker/), [Node.js 24+](https://nodejs.org) with pnpm (`corepack enable`), [overmind](https://github.com/DarthSim/overmind), [bacon](https://dystroy.org/bacon/) (`cargo install bacon`)
 
 ```sh
 # 1. Start PostgreSQL + MailCatcher
@@ -29,12 +29,20 @@ cp .env.example .env
 # 3. Set up the database
 make reset_database
 
-# 4. Start the backend (http://localhost:8000)
-cargo run
+# 4. Install frontend dependencies
+(cd client && pnpm install)
 
-# 5. Start the frontend (http://localhost:3000)
-cd client && pnpm install && pnpm dev
+# 5. Start backend (http://localhost:8000) + frontend (http://localhost:3000)
+overmind start
 ```
+
+Overmind runs the `Procfile` and loads `.env`. The backend (`bacon run`) rebuilds on change, and the frontend hot-reloads.
+
+- `overmind connect backend`: attach to a process (detach with `Ctrl-b d`)
+- `overmind restart frontend`: restart one process
+- `overmind start -D`, then `overmind echo` / `overmind quit`: run as a daemon
+
+Without overmind, run each `Procfile` line in its own terminal. The backend does not read `.env` itself, so export it first (e.g. `set -a; . ./.env; set +a`, or use direnv with the bundled `.envrc`).
 
 GraphiQL IDE is available at http://localhost:8000.
 
