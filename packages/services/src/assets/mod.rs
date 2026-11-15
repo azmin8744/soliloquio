@@ -144,6 +144,9 @@ pub async fn create(
     }
     .await;
     // partial put or failed insert: drop files no row points at (no-op if none)
+    // Trade-off: insert committed but reported as error (conn drop after commit)
+    // -> row without files. Accepted: rare; skipping cleanup on Db errors
+    // would bring back orphan files on the common failure.
     if res.is_err() {
         if let Err(e) = driver.delete_dir(&id.to_string()).await {
             tracing::warn!("storage cleanup after failed create: {e}");
