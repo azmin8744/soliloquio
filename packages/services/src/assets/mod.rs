@@ -98,7 +98,7 @@ pub async fn process_and_store(
 #[derive(Debug, PartialEq)]
 pub enum AssetError {
     NotFound,
-    /// Undecodable/unstorable upload
+    /// Bad input: undecodable upload, negative page size
     Invalid(String),
     Db(String),
 }
@@ -137,9 +137,12 @@ pub async fn list(
     after: Option<(chrono::NaiveDateTime, Uuid)>,
     first: Option<i32>,
 ) -> Result<(Vec<Model>, bool), AssetError> {
-    // negative -> 0 (was `as u64` wrap -> full page)
+    // Relay: negative `first` is an error (was `as u64` wrap -> full page)
+    if first.is_some_and(|n| n < 0) {
+        return Err(AssetError::Invalid("first must be non-negative".into()));
+    }
     let limit = first
-        .map(|n| n.max(0) as u64)
+        .map(|n| n as u64)
         .unwrap_or(DEFAULT_PAGE_SIZE)
         .min(MAX_PAGE_SIZE);
     let (after_created_at, after_id) = after.unzip();
@@ -243,8 +246,12 @@ mod tests {
         assert_eq!(page2.len(), 1);
         assert!(!next);
 
-        let (neg, next) = list(&db, u.id, None, Some(-1)).await.unwrap();
-        assert!(neg.is_empty());
+        assert_eq!(
+            list(&db, u.id, None, Some(-1)).await,
+            Err(AssetError::Invalid("first must be non-negative".into()))
+        );
+        let (zero, next) = list(&db, u.id, None, Some(0)).await.unwrap();
+        assert!(zero.is_empty());
         assert!(next);
 
         cleanup_test_user(&db, u.id).await;
