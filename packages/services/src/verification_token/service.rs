@@ -1,26 +1,29 @@
 use chrono::Utc;
-use models::verification_tokens::{self, Entity as VerificationTokens};
-use sea_orm::*;
+use repositories::{VerificationTokenModel, VerificationTokenRepository};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr};
+use std::fmt;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-pub use models::sea_orm_active_enums::TokenKind;
+pub use repositories::TokenKind;
 
-#[derive(Debug)]
-pub struct TokenError {
-    pub message: String,
+#[derive(Debug, PartialEq)]
+pub enum TokenError {
+    /// Unknown, used, expired or wrong kind.
+    Invalid(String),
+    Db(String),
 }
 
-impl TokenError {
-    fn new(msg: &str) -> Self {
-        TokenError { message: msg.to_string() }
+impl fmt::Display for TokenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TokenError::Invalid(m) | TokenError::Db(m) => f.write_str(m),
+        }
     }
 }
 
-impl From<DbErr> for TokenError {
-    fn from(e: DbErr) -> Self {
-        TokenError { message: e.to_string() }
-    }
+fn db_err(e: DbErr) -> TokenError {
+    TokenError::Db(e.to_string())
 }
 
 fn hash_token(raw: &str) -> String {
@@ -36,54 +39,66 @@ pub async fn create_token(
     expires_in_seconds: i64,
 ) -> Result<String, TokenError> {
     let raw_token = Uuid::new_v4().to_string();
-    let token_hash = hash_token(&raw_token);
     let expires_at = Utc::now().naive_utc() + chrono::Duration::seconds(expires_in_seconds);
-
-    let record = verification_tokens::ActiveModel {
-        user_id: ActiveValue::set(user_id),
-        token_hash: ActiveValue::set(token_hash),
-        kind: ActiveValue::set(kind),
-        expires_at: ActiveValue::set(expires_at),
-        ..Default::default()
-    };
-
-    record.insert(db).await?;
+    VerificationTokenRepository::create(db, user_id, hash_token(&raw_token), kind, expires_at)
+        .await
+        .map_err(db_err)?;
     Ok(raw_token)
 }
 
-pub async fn validate_token(
-    db: &DatabaseConnection,
+/// Consume token atomically: on success it's marked used (single use).
+/// Used, expired, unknown → same `Invalid` error.
+/// Pass a txn to roll back consumption if a later step fails.
+pub async fn consume_token<C: ConnectionTrait>(
+    conn: &C,
     raw_token: &str,
     kind: TokenKind,
-) -> Result<models::verification_tokens::Model, TokenError> {
-    let token_hash = hash_token(raw_token);
-
-    let record = VerificationTokens::find()
-        .filter(verification_tokens::Column::TokenHash.eq(&token_hash))
-        .filter(verification_tokens::Column::Kind.eq(kind))
-        .one(db)
-        .await?
-        .ok_or_else(|| TokenError::new("Invalid or expired token"))?;
-
-    if record.used_at.is_some() {
-        return Err(TokenError::new("Token already used"));
-    }
-
-    if record.expires_at < Utc::now().naive_utc() {
-        return Err(TokenError::new("Token expired"));
-    }
-
-    let mut active = record.clone().into_active_model();
-    active.used_at = ActiveValue::set(Some(Utc::now().naive_utc()));
-    active.update(db).await?;
-
-    Ok(record)
+) -> Result<VerificationTokenModel, TokenError> {
+    VerificationTokenRepository::consume(conn, &hash_token(raw_token), kind)
+        .await
+        .map_err(db_err)?
+        .ok_or_else(|| TokenError::Invalid("Invalid or expired token".into()))
 }
 
 pub async fn cleanup_expired(db: &DatabaseConnection) -> Result<u64, DbErr> {
-    let result = VerificationTokens::delete_many()
-        .filter(verification_tokens::Column::ExpiresAt.lt(Utc::now().naive_utc()))
-        .exec(db)
-        .await?;
-    Ok(result.rows_affected)
+    VerificationTokenRepository::delete_expired(db).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_helpers::*;
+    use sea_orm::TransactionTrait;
+
+    #[tokio::test]
+    async fn test_consume_twice_second_is_invalid() {
+        let db = setup_test_db().await;
+        let email = format!("vt_svc_twice_{}@example.com", Uuid::new_v4());
+        let user = create_test_user(&db, &email, "x").await;
+        let raw = create_token(&db, user.id, TokenKind::PasswordReset, 60).await.unwrap();
+
+        assert!(consume_token(&db, &raw, TokenKind::PasswordReset).await.is_ok());
+        assert!(matches!(
+            consume_token(&db, &raw, TokenKind::PasswordReset).await,
+            Err(TokenError::Invalid(_))
+        ));
+
+        cleanup_test_user(&db, user.id).await;
+    }
+
+    #[tokio::test]
+    async fn test_rollback_keeps_token_usable() {
+        let db = setup_test_db().await;
+        let email = format!("vt_svc_rb_{}@example.com", Uuid::new_v4());
+        let user = create_test_user(&db, &email, "x").await;
+        let raw = create_token(&db, user.id, TokenKind::PasswordReset, 60).await.unwrap();
+
+        let txn = db.begin().await.unwrap();
+        assert!(consume_token(&txn, &raw, TokenKind::PasswordReset).await.is_ok());
+        txn.rollback().await.unwrap();
+
+        assert!(consume_token(&db, &raw, TokenKind::PasswordReset).await.is_ok());
+
+        cleanup_test_user(&db, user.id).await;
+    }
 }
