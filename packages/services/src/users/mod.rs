@@ -434,6 +434,8 @@ mod tests {
     async fn test_update_same_email_keeps_verified_and_sets_profile() {
         let db = setup_test_db().await;
         let u = create_test_user(&db, &format!("svc_upd_p_{}@example.com", Uuid::new_v4()), "x").await;
+        let u = UserRepository::verify_email(&db, u.id).await.unwrap();
+        assert!(u.email_verified_at.is_some());
 
         let (updated, changed) = update(
             &db,
@@ -447,6 +449,7 @@ mod tests {
         .await
         .unwrap();
         assert!(!changed);
+        assert!(updated.email_verified_at.is_some());
         assert_eq!(updated.display_name.as_deref(), Some("名前"));
 
         cleanup_test_user(&db, u.id).await;
