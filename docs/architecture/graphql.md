@@ -11,7 +11,7 @@ Resolvers orchestrate calls into `services` (business logic) and `repositories` 
 ## Module Structure
 -   **`authenticated`**: The main schema roots. Each root is a `MergedObject` combining per-domain objects.
     -   `queries`: `users`, `posts`, `assets`.
-    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys), `posts`, `assets`, and `input_validators` (users `InputObject`s + `From` into `services::users` inputs).
+    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys), `posts`, `assets`. Each mutation file defines its own `InputObject` and `From` conversion into the service input.
     -   `subscriptions`: `Subscriptions` plus `on_connection_init`, which handles the WebSocket token handshake.
 -   **`public`**: The public schema.
     -   `queries`: `posts`, `post`, `author`, all scoped to the user who owns the API key.
