@@ -1,5 +1,5 @@
-use data_access_objects::verify_ownership;
-use models::assets::{self, ActiveModel, Column, Entity, Model};
+use data_access_objects::AssetDao;
+use models::assets::{self, ActiveModel, Model};
 use sea_orm::entity::prelude::Uuid;
 use sea_orm::*;
 
@@ -25,9 +25,7 @@ impl AssetRepository {
             size_bytes: ActiveValue::Set(size_bytes),
             created_at: ActiveValue::Set(chrono::Utc::now().naive_utc()),
         };
-        Entity::insert(am)
-            .exec_with_returning(db)
-            .await
+        AssetDao::insert(db, am).await
     }
 
     pub async fn list(
@@ -38,26 +36,8 @@ impl AssetRepository {
         limit: Option<u64>,
     ) -> Result<Vec<Model>, String> {
         let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE).min(MAX_PAGE_SIZE);
-
-        let mut q = Entity::find()
-            .filter(Column::UserId.eq(user_id))
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id);
-
-        if let (Some(at), Some(aid)) = (after_created_at, after_id) {
-            q = q.filter(
-                Condition::any()
-                    .add(Column::CreatedAt.lt(at))
-                    .add(
-                        Condition::all()
-                            .add(Column::CreatedAt.eq(at))
-                            .add(Column::Id.lt(aid)),
-                    ),
-            );
-        }
-
-        q.limit(limit + 1)
-            .all(db)
+        let after = after_created_at.zip(after_id);
+        AssetDao::list_page(db, user_id, after, limit + 1)
             .await
             .map_err(|e| format!("Database error: {e}"))
     }
@@ -67,7 +47,7 @@ impl AssetRepository {
         user_id: Uuid,
         id: Uuid,
     ) -> Result<Option<Model>, String> {
-        verify_ownership::<Entity>(db, id, user_id)
+        AssetDao::find_by_id_for_user(db, id, user_id)
             .await
             .map_err(|e| format!("Database error: {e}"))
     }
@@ -77,13 +57,10 @@ impl AssetRepository {
         user_id: Uuid,
         id: Uuid,
     ) -> Result<bool, String> {
-        let result = Entity::delete_many()
-            .filter(Column::Id.eq(id))
-            .filter(Column::UserId.eq(user_id))
-            .exec(db)
+        let n = AssetDao::delete_owned(db, id, user_id)
             .await
             .map_err(|e| format!("Database error: {e}"))?;
-        Ok(result.rows_affected > 0)
+        Ok(n > 0)
     }
 }
 
