@@ -148,7 +148,13 @@ pub async fn sign_up(
     single_user_mode: bool,
 ) -> Result<Model, UserError> {
     validate(&input)?;
-    if single_user_mode && UserRepository::count(db).await.unwrap_or(0) >= 1 {
+    // fail closed: count error must not open registration
+    if single_user_mode
+        && UserRepository::count(db)
+            .await
+            .map_err(|e| UserError::Db(e.to_string()))?
+            >= 1
+    {
         return Err(UserError::RegistrationDisabled);
     }
     let hash = hash_password(&input.password)?;
