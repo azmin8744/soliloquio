@@ -63,9 +63,10 @@ pub async fn process_and_store(
     data: &[u8],
     asset_id: Uuid,
     driver: &StorageDriver,
-) -> Result<u64, String> {
+) -> Result<u64, AssetError> {
     let original_size = data.len() as u64;
-    let img = image::load_from_memory(data).map_err(|e| format!("decode image: {e}"))?;
+    let img = image::load_from_memory(data)
+        .map_err(|e| AssetError::Invalid(format!("decode image: {e}")))?;
 
     for (variant_name, max_edge) in VARIANTS {
         let resized = if let Some(max) = max_edge {
@@ -82,13 +83,13 @@ pub async fn process_and_store(
         let mut buf = Vec::new();
         resized
             .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::WebP)
-            .map_err(|e| format!("encode webp {variant_name}: {e}"))?;
+            .map_err(|e| AssetError::Storage(format!("encode webp {variant_name}: {e}")))?;
 
         let key = format!("{asset_id}/{variant_name}.webp");
         driver
             .put(&key, buf)
             .await
-            .map_err(|e| format!("store {variant_name}: {e}"))?;
+            .map_err(|e| AssetError::Storage(format!("store {variant_name}: {e}")))?;
     }
 
     Ok(original_size)
@@ -100,6 +101,8 @@ pub enum AssetError {
     NotFound,
     /// Bad input: undecodable upload, negative page size
     Invalid(String),
+    /// Server-side: webp encode or storage write failed
+    Storage(String),
     Db(String),
 }
 
@@ -107,7 +110,7 @@ impl std::fmt::Display for AssetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AssetError::NotFound => f.write_str("Asset not found"),
-            AssetError::Invalid(m) | AssetError::Db(m) => f.write_str(m),
+            AssetError::Invalid(m) | AssetError::Storage(m) | AssetError::Db(m) => f.write_str(m),
         }
     }
 }
@@ -122,9 +125,7 @@ pub async fn create(
     mime_type: String,
 ) -> Result<Model, AssetError> {
     let id = Uuid::new_v4();
-    let size = process_and_store(data, id, driver)
-        .await
-        .map_err(AssetError::Invalid)?;
+    let size = process_and_store(data, id, driver).await?;
     AssetRepository::create(db, id, user_id, original_filename, mime_type, size as i64)
         .await
         .map_err(|e| AssetError::Db(e.to_string()))
@@ -228,6 +229,33 @@ mod tests {
 
         cleanup_test_user(&db, owner.id).await;
         cleanup_test_user(&db, other.id).await;
+    }
+
+    fn tiny_png() -> Vec<u8> {
+        let mut buf = Vec::new();
+        image::DynamicImage::new_rgb8(2, 2)
+            .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::Png)
+            .unwrap();
+        buf
+    }
+
+    #[tokio::test]
+    async fn test_process_and_store_undecodable_is_invalid() {
+        let res = process_and_store(b"not an image", Uuid::new_v4(), &driver()).await;
+        assert!(matches!(res, Err(AssetError::Invalid(_))), "{res:?}");
+    }
+
+    #[tokio::test]
+    async fn test_process_and_store_write_failure_is_storage() {
+        // base dir is a regular file -> every put fails
+        let file = std::env::temp_dir().join(format!("slq_assets_notadir_{}", Uuid::new_v4()));
+        std::fs::write(&file, b"x").unwrap();
+        let d = StorageDriver::Local(LocalStorageDriver::new(&file));
+
+        let res = process_and_store(&tiny_png(), Uuid::new_v4(), &d).await;
+
+        assert!(matches!(res, Err(AssetError::Storage(_))), "{res:?}");
+        std::fs::remove_file(&file).ok();
     }
 
     #[tokio::test]
