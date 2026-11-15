@@ -85,6 +85,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_reset_password_weak_password_keeps_token_usable() {
+        let db = setup_test_db().await;
+        let schema = create_test_schema(db.clone());
+        let email = generate_unique_email("reset_weak_retry");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let token = create_token(&db, user.id, TokenKind::PasswordReset, 3600).await.unwrap();
+
+        run(&schema, &token, "weak").await;
+        let data = run(&schema, &token, "AnotherSecure@456!").await;
+
+        assert_eq!(data["__typename"], "PasswordChangeSuccess");
+        cleanup_test_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
     async fn test_reset_password_invalid_token_returns_auth_error() {
         let db = setup_test_db().await;
         let schema = create_test_schema(db);
