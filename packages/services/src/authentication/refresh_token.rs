@@ -108,22 +108,6 @@ pub async fn cleanup_expired_tokens(db: &DatabaseConnection) -> Result<u64, DbEr
     Ok(result.rows_affected)
 }
 
-/// List all active refresh tokens for a user (for session management)
-pub async fn list_user_sessions(
-    db: &DatabaseConnection,
-    user_id: Uuid,
-) -> Result<Vec<RefreshToken>, DbErr> {
-    let now = Utc::now().naive_utc();
-
-    RefreshTokens::find()
-        .filter(refresh_tokens::Column::UserId.eq(user_id))
-        .filter(refresh_tokens::Column::ExpiresAt.gt(now))
-        .order_by_desc(refresh_tokens::Column::LastUsedAt)
-        .order_by_desc(refresh_tokens::Column::CreatedAt)
-        .all(db)
-        .await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
