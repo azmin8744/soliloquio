@@ -5,6 +5,7 @@ use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Object, Result};
 use sea_orm::DatabaseConnection;
 use services::api_keys;
+use uuid::Uuid;
 
 #[derive(Default)]
 pub struct UserQueries;
@@ -20,23 +21,22 @@ impl UserQueries {
             id: user.id,
             email: user.email,
             email_verified_at: user.email_verified_at,
-            display_name: user.display_name,
-            bio: user.bio,
             created_at: user.created_at,
             updated_at: user.updated_at,
         })
     }
 
-    async fn api_keys(&self, ctx: &Context<'_>) -> Result<Vec<ApiKeyInfo>, AuthError> {
+    async fn api_keys(&self, ctx: &Context<'_>, site_id: Uuid) -> Result<Vec<ApiKeyInfo>, AuthError> {
         let user = self.require_authenticate_as_user(ctx).await?;
         let db = ctx.data::<DatabaseConnection>().unwrap();
-        let keys = api_keys::list(db, user.id)
+        let keys = api_keys::list(db, user.id, site_id)
             .await
             .map_err(|e| AuthError { message: e.to_string() })?;
         Ok(keys
             .into_iter()
             .map(|k| ApiKeyInfo {
                 id: k.id,
+                site_id: k.site_id,
                 label: k.label,
                 last_used_at: k.last_used_at,
                 created_at: k.created_at,
@@ -135,7 +135,7 @@ mod tests {
         let db = setup_test_db().await;
         let schema = create_test_schema(db.clone());
 
-        let query = r#"query { apiKeys { id label } }"#;
+        let query = r#"query { apiKeys(siteId: "00000000-0000-0000-0000-000000000000") { id label } }"#;
         let res = schema.execute(Request::new(query)).await;
 
         assert!(!res.errors.is_empty());
@@ -149,7 +149,7 @@ mod tests {
         let user = create_test_user_with_password(&db, &email, &valid_password()).await;
         let token = create_access_token(&user);
 
-        let query = r#"query { apiKeys { id label } }"#;
+        let query = format!(r#"query {{ apiKeys(siteId: "{}") {{ id label }} }}"#, default_site_id(&db, user.id).await);
         let res = schema
             .execute(Request::new(query).data(Token::new(token)))
             .await;
@@ -170,15 +170,15 @@ mod tests {
         let token = create_access_token(&user);
 
         let (_, hash1) = services::api_keys::generate();
-        services::api_keys::create(&db, user.id, "key-one".into(), hash1)
+        services::api_keys::create(&db, user.id, default_site_id(&db, user.id).await, "key-one".into(), hash1)
             .await
             .unwrap();
         let (_, hash2) = services::api_keys::generate();
-        services::api_keys::create(&db, user.id, "key-two".into(), hash2)
+        services::api_keys::create(&db, user.id, default_site_id(&db, user.id).await, "key-two".into(), hash2)
             .await
             .unwrap();
 
-        let query = r#"query { apiKeys { id label createdAt } }"#;
+        let query = format!(r#"query {{ apiKeys(siteId: "{}") {{ id label createdAt }} }}"#, default_site_id(&db, user.id).await);
         let res = schema
             .execute(Request::new(query).data(Token::new(token)))
             .await;
@@ -208,18 +208,20 @@ mod tests {
         let token2 = create_access_token(&user2);
 
         let (_, hash1) = services::api_keys::generate();
-        services::api_keys::create(&db, user1.id, "user1-key".into(), hash1)
+        services::api_keys::create(&db, user1.id, default_site_id(&db, user1.id).await, "user1-key".into(), hash1)
             .await
             .unwrap();
         let (_, hash2) = services::api_keys::generate();
-        services::api_keys::create(&db, user2.id, "user2-key".into(), hash2)
+        services::api_keys::create(&db, user2.id, default_site_id(&db, user2.id).await, "user2-key".into(), hash2)
             .await
             .unwrap();
 
-        let query = r#"query { apiKeys { id label } }"#;
+        let q = |site: uuid::Uuid| format!(r#"query {{ apiKeys(siteId: "{}") {{ id label }} }}"#, site);
+        let site1 = default_site_id(&db, user1.id).await;
+        let site2 = default_site_id(&db, user2.id).await;
 
         let res1 = schema
-            .execute(Request::new(query).data(Token::new(token1)))
+            .execute(Request::new(q(site1)).data(Token::new(token1.clone())))
             .await;
         assert!(res1.errors.is_empty(), "Errors: {:?}", res1.errors);
         let data1 = res1.data.into_json().unwrap();
@@ -228,13 +230,19 @@ mod tests {
         assert_eq!(keys1[0]["label"], "user1-key");
 
         let res2 = schema
-            .execute(Request::new(query).data(Token::new(token2)))
+            .execute(Request::new(q(site2)).data(Token::new(token2)))
             .await;
         assert!(res2.errors.is_empty(), "Errors: {:?}", res2.errors);
         let data2 = res2.data.into_json().unwrap();
         let keys2 = data2["apiKeys"].as_array().unwrap();
         assert_eq!(keys2.len(), 1);
         assert_eq!(keys2[0]["label"], "user2-key");
+
+        // user1 cannot list user2's site keys
+        let res = schema
+            .execute(Request::new(q(site2)).data(Token::new(token1)))
+            .await;
+        assert!(res.errors[0].message.contains("Site not found"));
 
         cleanup_test_user_by_email(&db, &email1).await;
         cleanup_test_user_by_email(&db, &email2).await;

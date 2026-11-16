@@ -14,8 +14,8 @@ impl UserRepository {
         UserDao::count(db).await
     }
 
-    pub async fn create(
-        db: &DatabaseConnection,
+    pub async fn create<C: ConnectionTrait>(
+        db: &C,
         id: Uuid,
         email: String,
         password_hash: String,
@@ -37,11 +37,6 @@ impl UserRepository {
         id: Uuid,
     ) -> Result<Option<Model>, DbErr> {
         UserDao::find_by_id(db, id).await
-    }
-
-    /// Oldest first.
-    pub async fn list_all(db: &DatabaseConnection) -> Result<Vec<Model>, DbErr> {
-        UserDao::find_all(db).await
     }
 
     pub async fn find_by_email(
@@ -102,27 +97,6 @@ impl UserRepository {
             email_verified_at: ActiveValue::set(Some(Utc::now().naive_utc())),
             ..Default::default()
         };
-        UserDao::update(db, model).await.map_err(|e| e.to_string())
-    }
-
-    /// Update display_name/bio. `None` = leave unchanged.
-    pub async fn update_profile(
-        db: &DatabaseConnection,
-        user_id: Uuid,
-        display_name: Option<String>,
-        bio: Option<String>,
-    ) -> Result<Model, String> {
-        let mut model = ActiveModel {
-            id: ActiveValue::set(user_id),
-            updated_at: ActiveValue::set(Some(Utc::now().naive_utc())),
-            ..Default::default()
-        };
-        if let Some(dn) = display_name {
-            model.display_name = ActiveValue::set(Some(dn));
-        }
-        if let Some(b) = bio {
-            model.bio = ActiveValue::set(Some(b));
-        }
         UserDao::update(db, model).await.map_err(|e| e.to_string())
     }
 }

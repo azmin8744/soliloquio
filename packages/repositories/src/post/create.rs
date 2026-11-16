@@ -9,6 +9,7 @@ impl PostRepository {
     pub async fn create_post(
         db: &DatabaseConnection,
         user_id: Uuid,
+        site_id: Uuid,
         title: String,
         content: String,
         is_published: bool,
@@ -29,6 +30,7 @@ impl PostRepository {
                     title: ActiveValue::set(title),
                     markdown_content: ActiveValue::set(Some(content)),
                     user_id: ActiveValue::set(user_id),
+                    site_id: ActiveValue::set(site_id),
                     is_published: ActiveValue::set(is_published),
                     first_published_at: ActiveValue::set(first_published_at),
                     description: ActiveValue::set(description),
@@ -53,6 +55,7 @@ impl PostRepository {
                         title: ActiveValue::set(title.clone()),
                         markdown_content: ActiveValue::set(Some(content.clone())),
                         user_id: ActiveValue::set(user_id),
+                        site_id: ActiveValue::set(site_id),
                         is_published: ActiveValue::set(is_published),
                         first_published_at: ActiveValue::set(first_published_at),
                         description: ActiveValue::set(description.clone()),
@@ -92,7 +95,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_create").await;
 
         let post = PostRepository::create_post(
-            &db, user.id, "MD Post".into(), "# Heading".into(), false, None, None, None,
+            &db, user.id, default_site_id(&db, user.id).await, "MD Post".into(), "# Heading".into(), false, None, None, None,
         ).await.unwrap();
 
         assert_eq!(post.title, "MD Post");
@@ -107,7 +110,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_unpub").await;
 
         let post = PostRepository::create_post(
-            &db, user.id, "Unpub".into(), "c".into(), false, None, None, None,
+            &db, user.id, default_site_id(&db, user.id).await, "Unpub".into(), "c".into(), false, None, None, None,
         ).await.unwrap();
 
         assert!(!post.is_published);
@@ -122,7 +125,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_pub").await;
 
         let post = PostRepository::create_post(
-            &db, user.id, "Pub".into(), "c".into(), true, None, None, None,
+            &db, user.id, default_site_id(&db, user.id).await, "Pub".into(), "c".into(), true, None, None, None,
         ).await.unwrap();
 
         assert!(post.is_published);
@@ -137,7 +140,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_fields").await;
 
         let post = PostRepository::create_post(
-            &db, user.id, "Return Test".into(), "body".into(), false, None, None, None,
+            &db, user.id, default_site_id(&db, user.id).await, "Return Test".into(), "body".into(), false, None, None, None,
         ).await.unwrap();
 
         assert!(!post.id.is_nil());
@@ -154,7 +157,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_slug_null").await;
 
         let post = PostRepository::create_post(
-            &db, user.id, "Hello World".into(), "".into(), false, None, None, None,
+            &db, user.id, default_site_id(&db, user.id).await, "Hello World".into(), "".into(), false, None, None, None,
         ).await.unwrap();
 
         assert!(post.slug.is_none());
@@ -168,7 +171,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_slug_custom").await;
 
         let post = PostRepository::create_post(
-            &db, user.id, "Title".into(), "".into(), false, None, Some("my-custom-slug".into()), None,
+            &db, user.id, default_site_id(&db, user.id).await, "Title".into(), "".into(), false, None, Some("my-custom-slug".into()), None,
         ).await.unwrap();
 
         assert_eq!(post.slug.as_deref(), Some("my-custom-slug"));
@@ -182,15 +185,38 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_slug_dedup").await;
 
         let p1 = PostRepository::create_post(
-            &db, user.id, "P1".into(), "".into(), false, None, Some("my-slug".into()), None,
+            &db, user.id, default_site_id(&db, user.id).await, "P1".into(), "".into(), false, None, Some("my-slug".into()), None,
         ).await.unwrap();
         let p2 = PostRepository::create_post(
-            &db, user.id, "P2".into(), "".into(), false, None, Some("my-slug".into()), None,
+            &db, user.id, default_site_id(&db, user.id).await, "P2".into(), "".into(), false, None, Some("my-slug".into()), None,
         ).await.unwrap();
 
         assert_ne!(p1.slug, p2.slug);
         assert_eq!(p1.slug.as_deref(), Some("my-slug"));
         assert_eq!(p2.slug.as_deref(), Some("my-slug-2"));
+
+        cleanup_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn test_create_post_same_slug_in_other_site() {
+        use crate::{SiteFields, SiteRepository};
+        let db = setup_test_db().await;
+        let (user, email) = create_test_user(&db, "repo_slug_sites").await;
+        let a = default_site_id(&db, user.id).await;
+        let b = SiteRepository::create(&db, user.id, SiteFields {
+            name: "B".into(), slug: "b".into(), site_title: None, display_name: None, bio: None,
+        }).await.unwrap().id;
+
+        let p1 = PostRepository::create_post(
+            &db, user.id, a, "P1".into(), "".into(), false, None, Some("about".into()), None,
+        ).await.unwrap();
+        let p2 = PostRepository::create_post(
+            &db, user.id, b, "P2".into(), "".into(), false, None, Some("about".into()), None,
+        ).await.unwrap();
+
+        assert_eq!(p1.slug.as_deref(), Some("about"));
+        assert_eq!(p2.slug.as_deref(), Some("about"));
 
         cleanup_user_by_email(&db, &email).await;
     }

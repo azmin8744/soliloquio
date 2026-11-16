@@ -10,7 +10,7 @@ impl UserDao {
         Users::find().count(db).await
     }
 
-    pub async fn insert(db: &DatabaseConnection, model: ActiveModel) -> Result<Model, DbErr> {
+    pub async fn insert<C: ConnectionTrait>(db: &C, model: ActiveModel) -> Result<Model, DbErr> {
         let res = Users::insert(model).exec(db).await?;
         Users::find_by_id(res.last_insert_id)
             .one(db)
@@ -40,10 +40,6 @@ impl UserDao {
             .filter(Column::Email.contains(email))
             .one(db)
             .await
-    }
-
-    pub async fn find_all(db: &DatabaseConnection) -> Result<Vec<Model>, DbErr> {
-        Users::find().order_by_asc(Column::CreatedAt).all(db).await
     }
 
     pub async fn update<C: ConnectionTrait>(db: &C, model: ActiveModel) -> Result<Model, DbErr> {

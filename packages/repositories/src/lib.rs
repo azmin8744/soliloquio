@@ -11,7 +11,7 @@ pub use api_key::{ApiKeyModel, ApiKeyRepository};
 pub use asset::{ASSET_DEFAULT_PAGE_SIZE, ASSET_MAX_PAGE_SIZE, AssetModel, AssetRepository};
 pub use post::{PaginatedPosts, PostModel, PostRepository, PostSortBy, SortDirection};
 pub use refresh_token::{RefreshTokenModel, RefreshTokenRepository};
-pub use site::{NewSite, SiteModel, SiteRepository};
+pub use site::{SiteFields, SiteModel, SiteRepository};
 pub use user::{UserModel, UserRepository};
 pub use verification_token::{TokenKind, VerificationTokenModel, VerificationTokenRepository};
 

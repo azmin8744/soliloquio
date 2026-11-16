@@ -18,7 +18,7 @@ pub struct Model {
     #[sea_orm(column_type = "Text", nullable)]
     pub cover_image: Option<String>,
     pub user_id: Uuid,
-    pub site_id: Option<Uuid>,
+    pub site_id: Uuid,
     pub is_published: bool,
     pub first_published_at: Option<DateTime>,
     pub created_at: DateTime,

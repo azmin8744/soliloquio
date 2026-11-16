@@ -12,7 +12,7 @@ use super::{
 impl PostRepository {
     pub async fn get_posts(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         after: Option<&str>,
         first: Option<i32>,
         sort_by: PostSortBy,
@@ -33,7 +33,7 @@ impl PostRepository {
             SortDirection::Asc => Order::Asc,
         };
 
-        let rows = PostDao::find_paginated(db, user_id, col, order, filter, (limit + 1) as u64)
+        let rows = PostDao::find_paginated(db, site_id, col, order, filter, (limit + 1) as u64)
             .await
             .map_err(|e| format!("Database error: {}", e))?;
 
@@ -64,27 +64,27 @@ impl PostRepository {
 
     pub async fn search_posts(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         q: &str,
     ) -> Result<Vec<Model>, String> {
-        PostDao::search_bm25(db, user_id, q)
+        PostDao::search_bm25(db, site_id, q)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
 
     pub async fn search_published_posts(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         q: &str,
     ) -> Result<Vec<Model>, String> {
-        PostDao::search_bm25_published(db, user_id, q)
+        PostDao::search_bm25_published(db, site_id, q)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
 
     pub async fn get_published_posts(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         page: Option<i32>,
         first: Option<i32>,
         sort_by: PostSortBy,
@@ -100,10 +100,10 @@ impl PostRepository {
             SortDirection::Asc => Order::Asc,
         };
 
-        let rows = PostDao::find_paginated_published(db, user_id, col, order, (limit + 1) as u64, offset as u64)
+        let rows = PostDao::find_paginated_published(db, site_id, col, order, (limit + 1) as u64, offset as u64)
             .await
             .map_err(|e| format!("Database error: {}", e))?;
-        let total = PostDao::count_published(db, user_id)
+        let total = PostDao::count_published(db, site_id)
             .await
             .map_err(|e| format!("Database error: {}", e))?;
 
@@ -124,40 +124,40 @@ impl PostRepository {
 
     pub async fn get_published_post(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         id: Uuid,
     ) -> Result<Option<Model>, String> {
-        PostDao::find_published_by_id(db, user_id, id)
+        PostDao::find_published_by_id(db, site_id, id)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
 
     pub async fn get_published_post_by_slug(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         slug: &str,
     ) -> Result<Option<Model>, String> {
-        PostDao::find_published_by_slug(db, user_id, slug)
+        PostDao::find_published_by_slug(db, site_id, slug)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
 
     pub async fn get_prev_published_post(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         before: NaiveDateTime,
     ) -> Result<Option<Model>, String> {
-        PostDao::find_prev_published(db, user_id, before)
+        PostDao::find_prev_published(db, site_id, before)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
 
     pub async fn get_next_published_post(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
         after: NaiveDateTime,
     ) -> Result<Option<Model>, String> {
-        PostDao::find_next_published(db, user_id, after)
+        PostDao::find_next_published(db, site_id, after)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
@@ -180,8 +180,8 @@ mod tests {
         }
         let published = create_test_post(&db, user.id, "zebra published", "zebra", true).await;
 
-        let all = PostRepository::search_posts(&db, user.id, "zebra").await.unwrap();
-        let found = PostRepository::search_published_posts(&db, user.id, "zebra").await.unwrap();
+        let all = PostRepository::search_posts(&db, default_site_id(&db, user.id).await, "zebra").await.unwrap();
+        let found = PostRepository::search_published_posts(&db, default_site_id(&db, user.id).await, "zebra").await.unwrap();
 
         assert_eq!(all.len(), 50);
         assert_eq!(found.len(), 1);
@@ -202,7 +202,7 @@ mod tests {
         }
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, None, PostSortBy::CreatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, None, PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         assert_eq!(result.posts.len(), 20);
@@ -223,7 +223,7 @@ mod tests {
         }
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, Some(2), PostSortBy::CreatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, Some(2), PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         assert_eq!(result.posts.len(), 2);
@@ -243,12 +243,12 @@ mod tests {
         }
 
         let page1 = PostRepository::get_posts(
-            &db, user.id, None, Some(2), PostSortBy::CreatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, Some(2), PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         let last_cursor = page1.cursors.last().unwrap();
         let page2 = PostRepository::get_posts(
-            &db, user.id, Some(last_cursor.as_str()), Some(2),
+            &db, default_site_id(&db, user.id).await, Some(last_cursor.as_str()), Some(2),
             PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
@@ -266,7 +266,7 @@ mod tests {
         create_test_post(&db, user.id, "Only Post", "c", false).await;
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, Some(10), PostSortBy::CreatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, Some(10), PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         assert!(!result.has_next_page);
@@ -283,7 +283,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "repo_badcur").await;
 
         let result = PostRepository::get_posts(
-            &db, user.id, Some("not-a-valid-cursor"), Some(10),
+            &db, default_site_id(&db, user.id).await, Some("not-a-valid-cursor"), Some(10),
             PostSortBy::CreatedAt, SortDirection::Desc,
         ).await;
 
@@ -303,12 +303,12 @@ mod tests {
         }
 
         let page1 = PostRepository::get_posts(
-            &db, user.id, None, Some(1), PostSortBy::CreatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, Some(1), PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         let cursor = page1.cursors.last().unwrap();
         let result = PostRepository::get_posts(
-            &db, user.id, Some(cursor.as_str()), Some(1),
+            &db, default_site_id(&db, user.id).await, Some(cursor.as_str()), Some(1),
             PostSortBy::Title, SortDirection::Desc,
         ).await;
 
@@ -332,7 +332,7 @@ mod tests {
         create_test_post(&db, user.id, "Third", "c", false).await;
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, None, PostSortBy::CreatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, None, PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         assert_eq!(result.posts[0].title, "Third");
@@ -354,7 +354,7 @@ mod tests {
         create_test_post(&db, user.id, "Third", "c", false).await;
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, None, PostSortBy::CreatedAt, SortDirection::Asc,
+            &db, default_site_id(&db, user.id).await, None, None, PostSortBy::CreatedAt, SortDirection::Asc,
         ).await.unwrap();
 
         assert_eq!(result.posts[0].title, "First");
@@ -374,7 +374,7 @@ mod tests {
         create_test_post(&db, user.id, "Bravo", "c", false).await;
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, None, PostSortBy::Title, SortDirection::Asc,
+            &db, default_site_id(&db, user.id).await, None, None, PostSortBy::Title, SortDirection::Asc,
         ).await.unwrap();
 
         assert_eq!(result.posts[0].title, "Alpha");
@@ -401,7 +401,7 @@ mod tests {
         am.update(&db).await.unwrap();
 
         let result = PostRepository::get_posts(
-            &db, user.id, None, None, PostSortBy::UpdatedAt, SortDirection::Desc,
+            &db, default_site_id(&db, user.id).await, None, None, PostSortBy::UpdatedAt, SortDirection::Desc,
         ).await.unwrap();
 
         assert_eq!(result.posts[0].title, "Old");
@@ -420,7 +420,7 @@ mod tests {
         create_test_post(&db, user.id, "Bravo", "c", false).await;
 
         let page1 = PostRepository::get_posts(
-            &db, user.id, None, Some(2), PostSortBy::Title, SortDirection::Asc,
+            &db, default_site_id(&db, user.id).await, None, Some(2), PostSortBy::Title, SortDirection::Asc,
         ).await.unwrap();
 
         assert_eq!(page1.posts[0].title, "Alpha");
@@ -429,7 +429,7 @@ mod tests {
 
         let cursor = page1.cursors.last().unwrap();
         let page2 = PostRepository::get_posts(
-            &db, user.id, Some(cursor.as_str()), Some(2),
+            &db, default_site_id(&db, user.id).await, Some(cursor.as_str()), Some(2),
             PostSortBy::Title, SortDirection::Asc,
         ).await.unwrap();
 
@@ -454,7 +454,7 @@ mod tests {
         create_test_post(&db, user.id, "New", "c", true).await;
 
         let result = PostRepository::get_prev_published_post(
-            &db, user.id, mid.first_published_at.unwrap(),
+            &db, default_site_id(&db, user.id).await, mid.first_published_at.unwrap(),
         ).await.unwrap();
 
         assert_eq!(result.unwrap().title, "Old");
@@ -473,7 +473,7 @@ mod tests {
         create_test_post(&db, user.id, "New", "c", true).await;
 
         let result = PostRepository::get_next_published_post(
-            &db, user.id, mid.first_published_at.unwrap(),
+            &db, default_site_id(&db, user.id).await, mid.first_published_at.unwrap(),
         ).await.unwrap();
 
         assert_eq!(result.unwrap().title, "New");
@@ -488,7 +488,7 @@ mod tests {
         let oldest = create_test_post(&db, user.id, "Only", "c", true).await;
 
         let result = PostRepository::get_prev_published_post(
-            &db, user.id, oldest.first_published_at.unwrap(),
+            &db, default_site_id(&db, user.id).await, oldest.first_published_at.unwrap(),
         ).await.unwrap();
 
         assert!(result.is_none());
@@ -503,7 +503,7 @@ mod tests {
         let newest = create_test_post(&db, user.id, "Only", "c", true).await;
 
         let result = PostRepository::get_next_published_post(
-            &db, user.id, newest.first_published_at.unwrap(),
+            &db, default_site_id(&db, user.id).await, newest.first_published_at.unwrap(),
         ).await.unwrap();
 
         assert!(result.is_none());
@@ -522,7 +522,7 @@ mod tests {
         let newest = create_test_post(&db, user.id, "Published New", "c", true).await;
 
         let result = PostRepository::get_prev_published_post(
-            &db, user.id, newest.first_published_at.unwrap(),
+            &db, default_site_id(&db, user.id).await, newest.first_published_at.unwrap(),
         ).await.unwrap();
 
         assert_eq!(result.unwrap().title, "Published Old");
@@ -540,11 +540,37 @@ mod tests {
         let a_post = create_test_post(&db, user_a.id, "A Only", "c", true).await;
 
         let result = PostRepository::get_prev_published_post(
-            &db, user_a.id, a_post.first_published_at.unwrap(),
+            &db, default_site_id(&db, user_a.id).await, a_post.first_published_at.unwrap(),
         ).await.unwrap();
 
         assert!(result.is_none());
         cleanup_user_by_email(&db, &email_a).await;
         cleanup_user_by_email(&db, &email_b).await;
+    }
+
+    #[tokio::test]
+    async fn test_site_scoped_list_and_search() {
+        use crate::{SiteFields, SiteRepository};
+        let db = setup_test_db().await;
+        let (user, email) = create_test_user(&db, "repo_site_scope").await;
+        let a_post = create_test_post(&db, user.id, "walrus a", "walrus", true).await;
+        let b = SiteRepository::create(&db, user.id, SiteFields {
+            name: "B".into(), slug: "b".into(), site_title: None, display_name: None, bio: None,
+        }).await.unwrap().id;
+
+        let listed = PostRepository::get_posts(
+            &db, b, None, None, PostSortBy::CreatedAt, SortDirection::Desc,
+        ).await.unwrap();
+        let found_b = PostRepository::search_published_posts(&db, b, "walrus").await.unwrap();
+        let found_a = PostRepository::search_published_posts(&db, a_post.site_id, "walrus").await.unwrap();
+        let pub_b = PostRepository::get_published_post(&db, b, a_post.id).await.unwrap();
+
+        assert!(listed.posts.is_empty());
+        assert!(found_b.is_empty());
+        assert_eq!(found_a.len(), 1);
+        assert_eq!(found_a[0].cover_image, None);
+        assert!(pub_b.is_none());
+
+        cleanup_user_by_email(&db, &email).await;
     }
 }

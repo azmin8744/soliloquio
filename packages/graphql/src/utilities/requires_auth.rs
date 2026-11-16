@@ -47,7 +47,7 @@ mod tests {
     use async_graphql::Request;
     use services::authentication::Token;
 
-    // Tests for require_authenticate_as_user through the posts query
+    // Tests for require_authenticate_as_user through the sites query
     // (which uses RequiresAuth trait)
 
     #[tokio::test]
@@ -58,8 +58,8 @@ mod tests {
         let user = create_test_user_with_password(&db, &email, &valid_password()).await;
         let token = create_access_token(&user);
 
-        // posts query requires auth - if it works, auth succeeded
-        let query = r#"query { posts { edges { node { id } } } }"#;
+        // sites query requires auth - if it works, auth succeeded
+        let query = r#"query { sites { id } }"#;
 
         let res = schema
             .execute(Request::new(query).data(Token::new(token)))
@@ -74,7 +74,7 @@ mod tests {
         let db = setup_test_db().await;
         let schema = create_test_schema(db.clone());
 
-        let query = r#"query { posts { edges { node { id } } } }"#;
+        let query = r#"query { sites { id } }"#;
 
         let res = schema.execute(Request::new(query)).await;
         assert!(!res.errors.is_empty());
@@ -87,7 +87,7 @@ mod tests {
         let db = setup_test_db().await;
         let schema = create_test_schema(db.clone());
 
-        let query = r#"query { posts { edges { node { id } } } }"#;
+        let query = r#"query { sites { id } }"#;
 
         let res = schema
             .execute(Request::new(query).data(Token::new("invalid.jwt.token".to_string())))
@@ -105,7 +105,7 @@ mod tests {
         // Create an expired token
         let expired_token = create_expired_access_token(&user);
 
-        let query = r#"query { posts { edges { node { id } } } }"#;
+        let query = r#"query { sites { id } }"#;
 
         let res = schema
             .execute(Request::new(query).data(Token::new(expired_token)))
@@ -126,7 +126,7 @@ mod tests {
         // Delete the user
         cleanup_test_user(&db, user.id).await;
 
-        let query = r#"query { posts { edges { node { id } } } }"#;
+        let query = r#"query { sites { id } }"#;
 
         let res = schema
             .execute(Request::new(query).data(Token::new(token)))

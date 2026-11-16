@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 pub struct Post {
     pub id: Uuid,
+    pub site_id: Uuid,
     pub title: String,
     pub markdown_content: String,
     pub description: Option<String>,
@@ -20,6 +21,10 @@ pub struct Post {
 impl Post {
     async fn id(&self) -> Uuid {
         self.id
+    }
+
+    async fn site_id(&self) -> Uuid {
+        self.site_id
     }
 
     async fn title(&self) -> &String {

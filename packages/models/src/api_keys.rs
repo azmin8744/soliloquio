@@ -8,7 +8,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: Uuid,
     pub user_id: Uuid,
-    pub site_id: Option<Uuid>,
+    pub site_id: Uuid,
     #[sea_orm(unique)]
     pub key_hash: String,
     #[sea_orm(column_type = "Text")]
@@ -24,7 +24,7 @@ pub enum Relation {
         from = "Column::SiteId",
         to = "super::sites::Column::Id",
         on_update = "NoAction",
-        on_delete = "NoAction"
+        on_delete = "Cascade"
     )]
     Sites,
     #[sea_orm(

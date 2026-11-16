@@ -62,7 +62,7 @@ mod tests {
         let token = create_access_token(&user);
 
         let (raw_key, key_hash) = services::api_keys::generate();
-        let record = services::api_keys::create(&db, user.id, "test-key".to_string(), key_hash)
+        let record = services::api_keys::create(&db, user.id, default_site_id(&db, user.id).await, "test-key".to_string(), key_hash)
             .await
             .unwrap();
         let _ = raw_key;
@@ -120,7 +120,7 @@ mod tests {
         let token2 = create_access_token(&user2);
 
         let (raw_key, key_hash) = services::api_keys::generate();
-        let record = services::api_keys::create(&db, user1.id, "owner-key".to_string(), key_hash)
+        let record = services::api_keys::create(&db, user1.id, default_site_id(&db, user1.id).await, "owner-key".to_string(), key_hash)
             .await
             .unwrap();
         let _ = raw_key;

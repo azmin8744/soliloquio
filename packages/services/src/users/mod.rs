@@ -2,6 +2,7 @@ use crate::authentication::refresh_token::{cleanup_expired_tokens, revoke_all_re
 use crate::email::EmailService;
 use crate::validation::field_validators::FieldValidator;
 use crate::validation::input_validator::{InputValidator, ValidationErrors};
+use crate::sites;
 use crate::verification_token::{self, TokenKind};
 use argon2::{
     Argon2,
@@ -57,8 +58,6 @@ pub struct ChangePasswordInput {
 
 pub struct UpdateUserInput {
     pub email: String,
-    pub display_name: Option<String>,
-    pub bio: Option<String>,
 }
 
 fn finish(errors: ValidationErrors) -> Result<(), ValidationErrors> {
@@ -107,12 +106,6 @@ impl InputValidator for UpdateUserInput {
         let mut errors = ValidationErrors::new();
         FieldValidator::validate_max_length(&self.email, "email", 254, &mut errors);
         FieldValidator::validate_email(&self.email, &mut errors);
-        if let Some(ref v) = self.display_name {
-            FieldValidator::validate_max_length(v, "display_name", 100, &mut errors);
-        }
-        if let Some(ref v) = self.bio {
-            FieldValidator::validate_max_length(v, "bio", 1000, &mut errors);
-        }
         finish(errors)
     }
 }
@@ -158,9 +151,15 @@ pub async fn sign_up(
         return Err(UserError::RegistrationDisabled);
     }
     let hash = hash_password(&input.password)?;
-    UserRepository::create(db, Uuid::new_v4(), input.email, hash)
+    let txn = db.begin().await.map_err(|e| UserError::Db(e.to_string()))?;
+    let user = UserRepository::create(&txn, Uuid::new_v4(), input.email, hash)
         .await
-        .map_err(UserError::Db)
+        .map_err(UserError::Db)?;
+    sites::ensure_default(&txn, user.id)
+        .await
+        .map_err(|e| UserError::Db(e.to_string()))?;
+    txn.commit().await.map_err(|e| UserError::Db(e.to_string()))?;
+    Ok(user)
 }
 
 /// Credential check for sign in.
@@ -266,24 +265,11 @@ pub async fn update(
     let updated = UserRepository::update_email(db, user.clone(), input.email, email_changed)
         .await
         .map_err(UserError::Db)?;
-    if input.display_name.is_none() && input.bio.is_none() {
-        return Ok((updated, email_changed));
-    }
-    let updated = UserRepository::update_profile(db, user.id, input.display_name, input.bio)
-        .await
-        .map_err(UserError::Db)?;
     Ok((updated, email_changed))
 }
 
 pub async fn get(db: &DatabaseConnection, id: Uuid) -> Result<Option<Model>, UserError> {
     UserRepository::find_by_id(db, id)
-        .await
-        .map_err(|e| UserError::Db(e.to_string()))
-}
-
-/// Oldest first.
-pub async fn list_all(db: &DatabaseConnection) -> Result<Vec<Model>, UserError> {
-    UserRepository::list_all(db)
         .await
         .map_err(|e| UserError::Db(e.to_string()))
 }
@@ -380,19 +366,6 @@ mod tests {
     }
 
     #[test]
-    fn test_update_input_counts_chars_not_bytes() {
-        // 100 Japanese chars = 300 bytes; must pass
-        let ok = UpdateUserInput {
-            email: "a@example.com".into(),
-            display_name: Some("あ".repeat(100)),
-            bio: Some("あ".repeat(1000)),
-        };
-        assert!(ok.validate().is_ok());
-        let ng = UpdateUserInput { display_name: Some("あ".repeat(101)), ..ok };
-        assert!(ng.validate().is_err());
-    }
-
-    #[test]
     fn test_validate_joins_messages() {
         let input = SignInInput { email: "".into(), password: "x".into() };
         assert_eq!(
@@ -476,7 +449,7 @@ mod tests {
         let res = update(
             &db,
             &a,
-            UpdateUserInput { email: b.email.clone(), display_name: None, bio: None },
+            UpdateUserInput { email: b.email.clone() },
         )
         .await;
         assert_eq!(res, Err(UserError::EmailTaken));
@@ -486,7 +459,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_same_email_keeps_verified_and_sets_profile() {
+    async fn test_update_same_email_keeps_verified() {
         let db = setup_test_db().await;
         let u = create_test_user(&db, &format!("svc_upd_p_{}@example.com", Uuid::new_v4()), "x").await;
         let u = UserRepository::verify_email(&db, u.id).await.unwrap();
@@ -495,18 +468,30 @@ mod tests {
         let (updated, changed) = update(
             &db,
             &u,
-            UpdateUserInput {
-                email: u.email.clone(),
-                display_name: Some("名前".into()),
-                bio: None,
-            },
+            UpdateUserInput { email: u.email.clone() },
         )
         .await
         .unwrap();
         assert!(!changed);
         assert!(updated.email_verified_at.is_some());
-        assert_eq!(updated.display_name.as_deref(), Some("名前"));
 
         cleanup_test_user(&db, u.id).await;
+    }
+
+    #[tokio::test]
+    async fn test_sign_up_creates_default_site() {
+        let db = setup_test_db().await;
+        let input = SignUpInput {
+            email: format!("svc_signup_{}@example.com", Uuid::new_v4()),
+            password: "SecureP@ssw0rd123!".into(),
+        };
+
+        let user = sign_up(&db, input, false).await.unwrap();
+        let sites = sites::list(&db, user.id).await.unwrap();
+
+        assert_eq!(sites.len(), 1);
+        assert_eq!(sites[0].slug, sites::DEFAULT_SITE_SLUG);
+
+        cleanup_test_user(&db, user.id).await;
     }
 }
