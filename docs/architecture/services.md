@@ -30,7 +30,7 @@ Modules exported from `lib.rs`:
     -   `refresh_token`: Create, validate and revoke refresh tokens, including revoke-all and cleanup of expired tokens. Tokens are stored hashed in `refresh_tokens`.
     -   `authenticator`: `get_user(db, token)` resolves the user from an access token.
     -   `claims`: The JWT claims struct.
--   **`sites`**: Issue #2 Part 1 (migration only). `ensure_default` (slug `default`, copies `display_name`/`bio` from user) and `backfill_user` (assigns default site to user's posts/api_keys with NULL `site_id`, one txn, idempotent). Used by `tools/backfill_sites` (`make backfill_sites`). Create paths don't set `site_id` yet, so re-run right before Part 2 makes it NOT NULL.
+-   **`sites`**: Issue #2 Part 1 (migration only). `ensure_default` (slug `default`, copies `display_name`/`bio` from user) and `backfill_user` (assigns default site to user's posts/api_keys with NULL `site_id`, one txn, idempotent). Used by `tools/backfill_sites` (`make backfill_sites`; prod: `migrate` image `backfill`). Create paths don't set `site_id` yet, so re-run right before Part 2 makes it NOT NULL.
 -   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `validate` returns the owning user's id.
 -   **`verification_token`**: Defines `create_token`, `consume_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
     -   `consume_token` marks the token used with one conditional UPDATE (`used_at IS NULL AND expires_at > now`), so a token can't be used twice. Unknown, used and expired tokens all return the same `Invalid` error.
