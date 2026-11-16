@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import type { User } from "../domains/users.ts";
+import type { Site } from "../domains/sites.ts";
 
 // --- Atom: style utility ---
 
@@ -116,12 +117,73 @@ const LogoutIcon = () => (
   </svg>
 );
 
+const GlobeIcon = () => (
+  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+    />
+  </svg>
+);
+
+export type ActivePage = "posts" | "siteSettings" | "assets" | "settings";
+
 interface NavRailProps {
   user: User | null | undefined;
   isLoading: boolean;
   onLogout: () => void;
   isLoggingOut: boolean;
-  activePage: "posts" | "assets" | "settings";
+  activePage: ActivePage;
+  sites: Site[];
+  /** Current site (URL) or fallback (last used / first). */
+  siteId: string | null;
+}
+
+const sitePath = (siteId: string | null, page: "posts" | "settings") =>
+  siteId ? `/sites/${siteId}/${page}` : "/";
+
+interface SiteSwitcherProps {
+  sites: Site[];
+  siteId: string | null;
+  activePage: ActivePage;
+  class?: string;
+}
+
+/** Initial badge with a transparent native select on top. */
+export function SiteSwitcher({
+  sites,
+  siteId,
+  activePage,
+  class: cls = "",
+}: SiteSwitcherProps) {
+  const current = sites.find((s) => s.id === siteId);
+  if (!current) return null;
+  const onChange = (e: Event) => {
+    const id = (e.target as HTMLSelectElement).value;
+    const page = activePage === "siteSettings" ? "settings" : "posts";
+    globalThis.location.href = sitePath(id, page);
+  };
+  return (
+    <div class={`relative ${cls}`} title={`Site: ${current.name}`}>
+      <div class="w-9 h-9 rounded-lg bg-gray-700 text-white text-sm font-semibold flex items-center justify-center">
+        {current.name[0]?.toUpperCase() ?? "?"}
+      </div>
+      <select
+        aria-label="Switch site"
+        class="absolute inset-0 opacity-0 cursor-pointer"
+        value={current.id}
+        onChange={onChange}
+      >
+        {sites.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 export function NavRail({
@@ -130,6 +192,8 @@ export function NavRail({
   onLogout,
   isLoggingOut,
   activePage,
+  sites,
+  siteId,
 }: NavRailProps) {
   return (
     <div class="w-16 bg-gray-900 hidden md:flex flex-col items-center py-4 flex-shrink-0">
@@ -137,12 +201,25 @@ export function NavRail({
         <div class="text-white font-bold text-lg mb-2" title="Soliloquio">
           S
         </div>
+        <SiteSwitcher
+          sites={sites}
+          siteId={siteId}
+          activePage={activePage}
+          class="mb-2"
+        />
         <NavRailLink
-          href="/posts"
+          href={sitePath(siteId, "posts")}
           active={activePage === "posts"}
           title="Posts"
         >
           <PostsIcon />
+        </NavRailLink>
+        <NavRailLink
+          href={sitePath(siteId, "settings")}
+          active={activePage === "siteSettings"}
+          title="Site settings"
+        >
+          <GlobeIcon />
         </NavRailLink>
         <NavRailLink
           href="/assets"
@@ -191,6 +268,8 @@ export function BottomNav({
   onLogout,
   isLoggingOut,
   activePage,
+  sites,
+  siteId,
 }: NavRailProps) {
   if (!isLoading && !user) return null;
 
@@ -201,9 +280,17 @@ export function BottomNav({
 
   return (
     <nav class="md:hidden fixed bottom-0 inset-x-0 h-14 bg-gray-900 flex items-center justify-around z-50 border-t border-gray-800">
-      <a href="/posts" class={item(activePage === "posts")}>
+      <SiteSwitcher sites={sites} siteId={siteId} activePage={activePage} />
+      <a href={sitePath(siteId, "posts")} class={item(activePage === "posts")}>
         <PostsIcon />
         <span class="text-[10px]">Posts</span>
+      </a>
+      <a
+        href={sitePath(siteId, "settings")}
+        class={item(activePage === "siteSettings")}
+      >
+        <GlobeIcon />
+        <span class="text-[10px]">Site</span>
       </a>
       <a href="/assets" class={item(activePage === "assets")}>
         <AssetsIcon />

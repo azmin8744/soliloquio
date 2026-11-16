@@ -15,11 +15,12 @@ import {
 import { postKeys } from "./keys.ts";
 import { UUID } from "../../domains/common.ts";
 
-export function usePosts(sort?: PostSortParams, search?: string) {
+export function usePosts(siteId: UUID, sort?: PostSortParams, search?: string) {
   return useInfiniteQuery<PostConnection>({
-    queryKey: postKeys.lists(sort, search),
+    queryKey: postKeys.lists(siteId, sort, search),
     queryFn: async ({ pageParam }) => {
       return await getPosts({
+        siteId,
         after: pageParam as string | undefined,
         sort,
         search,

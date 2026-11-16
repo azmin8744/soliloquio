@@ -128,30 +128,30 @@ export function useMe() {
   });
 }
 
-export function useApiKeys() {
+export function useApiKeys(siteId: string) {
   return useQuery({
-    queryKey: authKeys.apiKeys(),
-    queryFn: getApiKeys,
+    queryKey: authKeys.apiKeys(siteId),
+    queryFn: () => getApiKeys(siteId),
     retry: false,
   });
 }
 
-export function useCreateApiKey() {
+export function useCreateApiKey(siteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (label: string) => createApiKey(label),
+    mutationFn: (label: string) => createApiKey(siteId, label),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: authKeys.apiKeys() });
+      queryClient.invalidateQueries({ queryKey: authKeys.apiKeys(siteId) });
     },
   });
 }
 
-export function useRevokeApiKey() {
+export function useRevokeApiKey(siteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => revokeApiKey(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: authKeys.apiKeys() });
+      queryClient.invalidateQueries({ queryKey: authKeys.apiKeys(siteId) });
     },
   });
 }

@@ -27,8 +27,6 @@ export interface ChangePasswordInput {
 
 export interface UpdateUserInput {
   email: string;
-  displayName?: string;
-  bio?: string;
 }
 
 export type UserMutationResult =

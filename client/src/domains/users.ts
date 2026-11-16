@@ -4,8 +4,6 @@ export interface User {
   id: UUID;
   email: string;
   emailVerifiedAt?: NaiveDateTime;
-  displayName?: string;
-  bio?: string;
   createdAt?: NaiveDateTime;
   updatedAt?: NaiveDateTime;
 }

@@ -1,8 +1,11 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
 import Workspace from "@/islands/Workspace.tsx";
+
+const { siteId } = Astro.params;
+if (!siteId) return Astro.redirect("/");
 ---
 
 <AppLayout title="Soliloquio">
-  <Workspace client:load />
+  <Workspace client:load siteId={siteId} />
 </AppLayout>

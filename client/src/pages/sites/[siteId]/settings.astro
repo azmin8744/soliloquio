@@ -1,0 +1,18 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import SiteSettingsForm from "@/islands/SiteSettingsForm.tsx";
+import { Card } from "@/components/Card.tsx";
+
+const { siteId } = Astro.params;
+if (!siteId) return Astro.redirect("/");
+---
+
+<AppLayout title="Site settings - Soliloquio">
+  <div class="flex-1 flex justify-center overflow-y-auto">
+    <div class="w-full max-w-lg p-8">
+      <Card>
+        <SiteSettingsForm client:load siteId={siteId} />
+      </Card>
+    </div>
+  </div>
+</AppLayout>
