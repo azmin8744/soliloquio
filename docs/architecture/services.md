@@ -12,16 +12,17 @@ The `packages/services` package holds business logic: posts, auth/tokens, API ke
 Modules exported from `lib.rs`:
 
 -   **`posts`**: Wraps `PostRepository`.
-    -   Writes (`create`, `update`, `delete`) take a `&UserModel`, enforce email verification and validate a `PostInput`. Length limits are counted in chars, not bytes.
-    -   Reads: `list`, `search` and `get` for the owner; `list_published`, `search_published`, `get_published(_by_slug)` and `prev/next_published` for the public API.
+    -   Writes (`create`, `update`, `delete`) take a `&UserModel`, enforce email verification and validate a `PostInput`. Length limits are counted in chars, not bytes. `create` takes a `site_id` and checks site ownership (`SiteNotFound`); a post can't move between sites.
+    -   Reads: `list` and `search` per owned site, `get` by id for the owner; `list_published`, `search_published`, `get_published(_by_slug)` and `prev/next_published` take a `site_id` for the public API.
+    -   Slugs are unique per site (`idx_posts_site_slug`).
     -   `update` and `delete` check ownership first and return `NotFound` if the post is missing.
-    -   Errors are returned as `PostError { EmailNotVerified, NotFound, Validation, Db }`.
+    -   Errors are returned as `PostError { EmailNotVerified, NotFound, SiteNotFound, Validation, Db }`.
     -   Re-exports `PostSortBy`, `SortDirection` and `PaginatedPosts`.
 
 -   **`users`**: Wraps `UserRepository`; owns argon2 hashing/verification.
-    -   `sign_up` (single-user-mode gate), `authenticate` (sign-in credential check), `change_password`, `reset_password` (validates password before consuming the token), `verify_email`, `update` (email uniqueness → `EmailTaken`; returns `email_changed`).
+    -   `sign_up` (single-user-mode gate; creates the default site in the same txn), `authenticate` (sign-in credential check), `change_password`, `reset_password` (validates password before consuming the token), `verify_email`, `update` (email uniqueness → `EmailTaken`; returns `email_changed`).
     -   Both password changes revoke all refresh tokens.
-    -   Reads: `get`, `find_by_email`, `list_all`. Helper: `send_verification_email` (best effort, used by resolvers).
+    -   Reads: `get`, `find_by_email`. Helper: `send_verification_email` (best effort, used by resolvers).
     -   Input structs (`SignUpInput`, `SignInInput`, `ChangePasswordInput`, `UpdateUserInput`) implement `InputValidator`.
     -   Errors: `UserError { Validation, InvalidCredentials, InvalidToken, EmailTaken, RegistrationDisabled, Internal, Db }`.
 
@@ -30,8 +31,11 @@ Modules exported from `lib.rs`:
     -   `refresh_token`: Create, validate and revoke refresh tokens, including revoke-all and cleanup of expired tokens. Tokens are stored hashed in `refresh_tokens`.
     -   `authenticator`: `get_user(db, token)` resolves the user from an access token.
     -   `claims`: The JWT claims struct.
--   **`sites`**: Issue #2 Part 1 (migration only). `ensure_default` (slug `default`, copies `display_name`/`bio` from user) and `backfill_user` (assigns default site to user's posts/api_keys with NULL `site_id`, one txn, idempotent). Used by `tools/backfill_sites` (`make backfill_sites`; prod: `migrate` image `backfill`). Create paths don't set `site_id` yet, so re-run right before Part 2 makes it NOT NULL.
--   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `validate` returns the owning user's id.
+-   **`sites`**: A user owns many sites; posts and API keys belong to one site. Site holds the public persona (`site_title`, `display_name`, `bio`).
+    -   `list`, `get_owned` (missing or not owned → `NotFound`), `get`, `create`, `update` (full replace; blank optional fields → `None`), `ensure_default` (slug `default`; `users::sign_up` calls it in the signup txn).
+    -   Validation: `name` 1-100, `slug` `[a-z0-9-]{1,64}` unique per user, `site_title` ≤200, `display_name` ≤100, `bio` ≤1000.
+    -   Errors: `SiteError { NotFound, Validation, Db }`.
+-   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `create` / `list` check site ownership. `validate` returns the key's site (used by `/public` to scope every query).
 -   **`verification_token`**: Defines `create_token`, `consume_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
     -   `consume_token` marks the token used with one conditional UPDATE (`used_at IS NULL AND expires_at > now`), so a token can't be used twice. Unknown, used and expired tokens all return the same `Invalid` error.
     -   It takes any `ConnectionTrait`. `users::reset_password` and `users::verify_email` consume the token and apply the user update in one transaction, so a failed update leaves the token usable.

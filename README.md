@@ -67,7 +67,15 @@ docker run --rm --network soliloquio_default --env-file .env \
 
 Env: `POSTGRES_PASSWORD` (required), `DB_HOST` (default `database`), `DB_PORT` (`5432`), `DB_USER` (`postgres`), `DB_NAME` (`soliloquio`). Extra args go to psqldef.
 
-Issue #2 Part 1 only: after `migrate`, run `... migrate backfill` (needs `DATABASE_URL` pointing at the compose host, e.g. `@database:5432`). Removed in Part 2.
+Destructive changes (DROP COLUMN/INDEX) are skipped unless enabled. Bare `--enable-drop` also drops extensions and the postgis `topology` trigger, so scope it (preview with `--dry-run` first):
+
+```sh
+docker run --rm --network soliloquio_default --env-file .env \
+  registry.example.com/soliloquio/soliloquio/migrate migrate \
+  --enable-drop --skip-extension --config-inline 'target_schema: public' --dry-run
+```
+
+Locally: `make migrate MIGRATE_ARGS="--enable-drop --skip-extension --config-inline 'target_schema: public'"`.
 
 Key production settings:
 - `SECURE_COOKIES=true`

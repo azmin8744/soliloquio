@@ -1,10 +1,4 @@
-# Migration image: psqldef + schema.sql (+ backfill_sites until Issue #2 Part 2)
-FROM rust:1-slim-trixie AS builder
-RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
-COPY . .
-RUN cargo build --release -p backfill_sites
-
+# Migration image: psqldef + schema.sql
 FROM debian:trixie-slim AS psqldef
 RUN apt-get update && apt-get install -y wget ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /dl
@@ -12,11 +6,10 @@ RUN wget -O - https://github.com/sqldef/sqldef/releases/latest/download/psqldef_
   | tar xvz
 
 FROM debian:trixie-slim AS runtime
-RUN apt-get update && apt-get install -y ca-certificates libssl3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN useradd -r -u 1001 -s /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=psqldef /dl/psqldef /usr/local/bin/psqldef
-COPY --from=builder /app/target/release/backfill_sites /usr/local/bin/backfill_sites
 COPY schema.sql docker/migrate.sh ./
 USER app
 ENTRYPOINT ["./migrate.sh"]
