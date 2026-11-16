@@ -72,11 +72,12 @@ async fn require_owned(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Resu
     }
 }
 
-async fn require_site(db: &DatabaseConnection, user_id: Uuid, site_id: Uuid) -> Result<(), PostError> {
-    match sites::get_owned(db, user_id, site_id).await {
-        Ok(_) => Ok(()),
-        Err(SiteError::NotFound) => Err(PostError::SiteNotFound),
-        Err(e) => Err(PostError::Db(e.to_string())),
+impl From<SiteError> for PostError {
+    fn from(e: SiteError) -> Self {
+        match e {
+            SiteError::NotFound => PostError::SiteNotFound,
+            e => PostError::Db(e.to_string()),
+        }
     }
 }
 
@@ -95,7 +96,7 @@ pub async fn create(
 ) -> Result<Model, PostError> {
     require_verified(user)?;
     validate(&input)?;
-    require_site(db, user.id, site_id).await?;
+    sites::get_owned(db, user.id, site_id).await?;
     PostRepository::create_post(
         db,
         user.id,
@@ -156,7 +157,7 @@ pub async fn list(
     sort_by: PostSortBy,
     sort_dir: SortDirection,
 ) -> Result<PaginatedPosts, PostError> {
-    require_site(db, user_id, site_id).await?;
+    sites::get_owned(db, user_id, site_id).await?;
     PostRepository::get_posts(db, site_id, after, first, sort_by, sort_dir)
         .await
         .map_err(PostError::Db)
@@ -168,7 +169,7 @@ pub async fn search(
     site_id: Uuid,
     q: &str,
 ) -> Result<Vec<Model>, PostError> {
-    require_site(db, user_id, site_id).await?;
+    sites::get_owned(db, user_id, site_id).await?;
     PostRepository::search_posts(db, site_id, q)
         .await
         .map_err(PostError::Db)

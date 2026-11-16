@@ -30,6 +30,12 @@ pub struct SiteInput {
     pub bio: Option<String>,
 }
 
+impl From<DbErr> for SiteError {
+    fn from(e: DbErr) -> Self {
+        SiteError::Db(e.to_string())
+    }
+}
+
 fn check_len(field: &str, value: &str, max: usize) -> Result<(), SiteError> {
     if value.chars().count() > max {
         return Err(SiteError::Validation(format!("{field} must be {max} characters or fewer")));

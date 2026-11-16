@@ -242,7 +242,7 @@ mod tests {
         let res = schema
             .execute(Request::new(q(site2)).data(Token::new(token1)))
             .await;
-        assert!(res.errors[0].message.contains("Site not found"));
+        assert_eq!(res.errors[0].message, "Site not found");
 
         cleanup_test_user_by_email(&db, &email1).await;
         cleanup_test_user_by_email(&db, &email2).await;

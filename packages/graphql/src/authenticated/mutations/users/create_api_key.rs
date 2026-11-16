@@ -1,8 +1,9 @@
-use crate::errors::{AuthError, DbError};
+use crate::errors::{AuthError, DbError, NotFoundError};
 use crate::utilities::requires_auth::RequiresAuth;
 use async_graphql::{Context, Object, Result, SimpleObject, Union};
 use sea_orm::DatabaseConnection;
 use services::api_keys;
+use services::sites::SiteError;
 use uuid::Uuid;
 
 #[derive(SimpleObject)]
@@ -17,6 +18,7 @@ pub struct CreateApiKeyResult {
 pub enum CreateApiKeyMutationResult {
     CreateApiKey(CreateApiKeyResult),
     AuthError(AuthError),
+    NotFoundError(NotFoundError),
     DbError(DbError),
 }
 
@@ -50,6 +52,9 @@ impl CreateApiKeyMutation {
                 label: record.label,
                 raw_key,
             })),
+            Err(e @ SiteError::NotFound) => Ok(CreateApiKeyMutationResult::NotFoundError(
+                NotFoundError { message: e.to_string() },
+            )),
             Err(e) => Ok(CreateApiKeyMutationResult::DbError(DbError {
                 message: e.to_string(),
             })),
@@ -160,7 +165,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_api_key_other_users_site_returns_db_error() {
+    async fn test_create_api_key_other_users_site_returns_not_found() {
         let db = setup_test_db().await;
         let schema = create_test_schema(db.clone());
         let user = create_test_user_with_password(&db, &generate_unique_email("cak_a"), &valid_password()).await;
@@ -169,7 +174,7 @@ mod tests {
         let query = format!(
             r#"mutation {{ createApiKey(siteId: "{}", label: "x") {{
                 __typename
-                ... on DbError {{ message }}
+                ... on NotFoundError {{ message }}
             }} }}"#,
             default_site_id(&db, other.id).await
         );
@@ -177,7 +182,8 @@ mod tests {
             .execute(Request::new(&query).data(services::authentication::Token::new(create_access_token(&user))))
             .await;
         let data = res.data.into_json().unwrap();
-        assert_eq!(data["createApiKey"]["__typename"], "DbError");
+        assert_eq!(data["createApiKey"]["__typename"], "NotFoundError");
+        assert_eq!(data["createApiKey"]["message"], "Site not found");
 
         cleanup_test_user(&db, user.id).await;
         cleanup_test_user(&db, other.id).await;

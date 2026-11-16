@@ -80,7 +80,7 @@ input ChangePasswordInput {
 
 union ChangePasswordResult = PasswordChangeSuccess | ValidationErrorType | AuthError | DbError
 
-union CreateApiKeyMutationResult = CreateApiKeyResult | AuthError | DbError
+union CreateApiKeyMutationResult = CreateApiKeyResult | AuthError | NotFoundError | DbError
 
 type CreateApiKeyResult {
 	id: UUID!

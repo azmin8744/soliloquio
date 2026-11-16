@@ -85,6 +85,7 @@ const CREATE_API_KEY_MUTATION = `
     createApiKey(siteId: $siteId, label: $label) {
       ... on CreateApiKeyResult { id label rawKey }
       ... on AuthError { message }
+      ... on NotFoundError { message }
       ... on DbError { message }
     }
   }
