@@ -8,13 +8,13 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: Uuid,
     pub user_id: Uuid,
-    pub site_id: Uuid,
     #[sea_orm(unique)]
     pub key_hash: String,
     #[sea_orm(column_type = "Text")]
     pub label: String,
     pub last_used_at: Option<DateTime>,
     pub created_at: DateTime,
+    pub site_id: Uuid,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
