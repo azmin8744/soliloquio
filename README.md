@@ -56,18 +56,25 @@ docker-compose -f compose.prod.yml up -d
 
 ### Migration
 
-The `migrate` image (`Dockerfile.migrate`, pushed by CI as `registry.example.com/soliloquio/soliloquio/migrate`) applies `schema.sql` with psqldef. Run it on the compose network (`<project>_default`, see `docker network ls`):
+The `migrate` image (`Dockerfile.migrate`) applies `schema.sql` with psqldef. Build it locally, then run it on the compose network (`<project>_default`, see `docker network ls`):
 
 ```sh
+docker build -f Dockerfile.migrate -t soliloquio-migrate .
 docker run --rm --network soliloquio_default --env-file .env \
-  registry.example.com/soliloquio/soliloquio/migrate migrate --dry-run   # preview
+  soliloquio-migrate migrate --dry-run   # preview
 docker run --rm --network soliloquio_default --env-file .env \
-  registry.example.com/soliloquio/soliloquio/migrate migrate
+  soliloquio-migrate migrate
 ```
 
 Env: `POSTGRES_PASSWORD` (required), `DB_HOST` (default `database`), `DB_PORT` (`5432`), `DB_USER` (`postgres`), `DB_NAME` (`soliloquio`). Extra args go to psqldef.
 
-Issue #2 Part 1 only: after `migrate`, run `... migrate backfill` (needs `DATABASE_URL` pointing at the compose host, e.g. `@database:5432`). Removed in Part 2.
+Issue #2 Part 1 only: after `migrate`, run `backfill`. It needs `DATABASE_URL` pointing at the compose host (`database`, not `localhost`), so override it with `-e`. Removed in Part 2.
+
+```sh
+docker run --rm --network soliloquio_default --env-file .env \
+  -e DATABASE_URL="postgres://postgres:<password>@database:5432/soliloquio" \
+  soliloquio-migrate backfill
+```
 
 Key production settings:
 - `SECURE_COOKIES=true`
