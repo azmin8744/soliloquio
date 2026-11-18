@@ -7,10 +7,14 @@ import {
 import { Button } from "./Button.tsx";
 import { CreateApiKeyResult } from "../domains/users.ts";
 
-export default function ApiKeysSection() {
-  const { data: keys, isLoading } = useApiKeys();
-  const createMutation = useCreateApiKey();
-  const revokeMutation = useRevokeApiKey();
+interface ApiKeysSectionProps {
+  siteId: string;
+}
+
+export default function ApiKeysSection({ siteId }: ApiKeysSectionProps) {
+  const { data: keys, isLoading } = useApiKeys(siteId);
+  const createMutation = useCreateApiKey(siteId);
+  const revokeMutation = useRevokeApiKey(siteId);
   const [label, setLabel] = useState("");
   const [newKey, setNewKey] = useState<CreateApiKeyResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -40,8 +44,8 @@ export default function ApiKeysSection() {
     <div class="space-y-4">
       <h3 class="text-lg font-medium text-gray-900">API Keys</h3>
       <p class="text-sm text-gray-500">
-        API keys grant read-only access to your published posts via the public
-        endpoint.
+        API keys grant read-only access to this site's published posts via the
+        public endpoint.
       </p>
 
       {newKey && (

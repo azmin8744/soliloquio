@@ -12,10 +12,6 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub password: String,
     pub email_verified_at: Option<DateTime>,
-    #[sea_orm(column_type = "Text", nullable)]
-    pub display_name: Option<String>,
-    #[sea_orm(column_type = "Text", nullable)]
-    pub bio: Option<String>,
     pub created_at: Option<DateTime>,
     pub updated_at: Option<DateTime>,
 }

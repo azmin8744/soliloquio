@@ -11,11 +11,13 @@ impl ApiKeyRepository {
     pub async fn create(
         db: &DatabaseConnection,
         user_id: Uuid,
+        site_id: Uuid,
         label: String,
         key_hash: String,
     ) -> Result<Model, DbErr> {
         let am = ActiveModel {
             user_id: ActiveValue::set(user_id),
+            site_id: ActiveValue::set(site_id),
             key_hash: ActiveValue::set(key_hash),
             label: ActiveValue::set(label),
             ..Default::default()
@@ -40,21 +42,12 @@ impl ApiKeyRepository {
         Ok(ApiKeyDao::delete_owned(db, id, user_id).await? > 0)
     }
 
-    /// Sets `site_id` on user's keys lacking one. Returns rows affected.
-    pub async fn assign_site_where_null<C: ConnectionTrait>(
-        conn: &C,
-        user_id: Uuid,
-        site_id: Uuid,
-    ) -> Result<u64, DbErr> {
-        ApiKeyDao::assign_site_where_null(conn, user_id, site_id).await
-    }
-
     /// Newest first.
-    pub async fn list_by_user(
+    pub async fn list_by_site(
         db: &DatabaseConnection,
-        user_id: Uuid,
+        site_id: Uuid,
     ) -> Result<Vec<Model>, DbErr> {
-        ApiKeyDao::list_by_user(db, user_id).await
+        ApiKeyDao::list_by_site(db, site_id).await
     }
 }
 
@@ -74,7 +67,7 @@ mod tests {
         let (user, email) = create_test_user(&db, "apikey_find").await;
         let h = hash();
 
-        let created = ApiKeyRepository::create(&db, user.id, "l".into(), h.clone())
+        let created = ApiKeyRepository::create(&db, user.id, default_site_id(&db, user.id).await, "l".into(), h.clone())
             .await
             .unwrap();
         let found = ApiKeyRepository::find_by_hash(&db, &h).await.unwrap().unwrap();
@@ -97,7 +90,7 @@ mod tests {
         let db = setup_test_db().await;
         let (user, email) = create_test_user(&db, "apikey_touch").await;
         let h = hash();
-        let k = ApiKeyRepository::create(&db, user.id, "l".into(), h.clone())
+        let k = ApiKeyRepository::create(&db, user.id, default_site_id(&db, user.id).await, "l".into(), h.clone())
             .await
             .unwrap();
 
@@ -114,7 +107,7 @@ mod tests {
         let db = setup_test_db().await;
         let (owner, e1) = create_test_user(&db, "apikey_del_owner").await;
         let (other, e2) = create_test_user(&db, "apikey_del_other").await;
-        let k = ApiKeyRepository::create(&db, owner.id, "l".into(), hash())
+        let k = ApiKeyRepository::create(&db, owner.id, default_site_id(&db, owner.id).await, "l".into(), hash())
             .await
             .unwrap();
 
@@ -127,22 +120,22 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_list_by_user_scoped_newest_first() {
+    async fn test_list_by_site_scoped_newest_first() {
         let db = setup_test_db().await;
         let (user, e1) = create_test_user(&db, "apikey_list").await;
         let (other, e2) = create_test_user(&db, "apikey_list_other").await;
-        let k1 = ApiKeyRepository::create(&db, user.id, "one".into(), hash())
+        let k1 = ApiKeyRepository::create(&db, user.id, default_site_id(&db, user.id).await, "one".into(), hash())
             .await
             .unwrap();
         tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
-        let k2 = ApiKeyRepository::create(&db, user.id, "two".into(), hash())
+        let k2 = ApiKeyRepository::create(&db, user.id, default_site_id(&db, user.id).await, "two".into(), hash())
             .await
             .unwrap();
-        ApiKeyRepository::create(&db, other.id, "x".into(), hash())
+        ApiKeyRepository::create(&db, other.id, default_site_id(&db, other.id).await, "x".into(), hash())
             .await
             .unwrap();
 
-        let ids: Vec<_> = ApiKeyRepository::list_by_user(&db, user.id)
+        let ids: Vec<_> = ApiKeyRepository::list_by_site(&db, default_site_id(&db, user.id).await)
             .await
             .unwrap()
             .into_iter()

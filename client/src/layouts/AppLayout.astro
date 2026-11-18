@@ -8,17 +8,20 @@ interface Props {
 
 const { title } = Astro.props;
 const { pathname } = Astro.url;
+const siteId = Astro.params.siteId;
 const activePage =
   pathname === "/settings"
     ? "settings"
     : pathname === "/assets"
       ? "assets"
-      : "posts";
+      : siteId && pathname.endsWith("/settings")
+        ? "siteSettings"
+        : "posts";
 ---
 
 <BaseLayout title={title}>
   <div class="h-screen flex bg-gray-50">
-    <NavRailIsland client:load activePage={activePage} />
+    <NavRailIsland client:load activePage={activePage} siteId={siteId} />
     <div class="flex-1 min-h-0 flex flex-col overflow-hidden pb-14 md:pb-0">
       <slot />
     </div>

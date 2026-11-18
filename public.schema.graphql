@@ -29,6 +29,9 @@ type PageInfo {
 	endCursor: String
 }
 
+"""
+Site persona. `id` = site id.
+"""
 type PublicAuthor {
 	id: UUID!
 	displayName: String

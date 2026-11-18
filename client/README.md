@@ -38,8 +38,9 @@ Read at runtime via `process.env` (not inlined at build).
 client/
 ├── src/
 │   ├── pages/            # File-based routing (SSR)
-│   │   ├── index.ts      # Redirect -> /posts
-│   │   ├── posts.astro, settings.astro, 404.astro
+│   │   ├── index.astro   # Redirect -> last used / first site
+│   │   ├── sites/[siteId]/ # posts.astro (editor), settings.astro (site meta + API keys)
+│   │   ├── settings.astro (account + sites), 404.astro
 │   │   ├── auth/         # signin, signup, forgot/reset/change password, verify_email
 │   │   ├── assets/       # index.astro (library), [...path].ts (image proxy)
 │   │   └── api/          # BFF endpoints
@@ -49,7 +50,7 @@ client/
 │   ├── layouts/          # BaseLayout (html shell), AppLayout (+ nav rail)
 │   ├── islands/          # Hydrated interactive components (client:load)
 │   ├── components/       # Presentational components
-│   ├── services/         # API layer (auth/, posts/, assets/)
+│   ├── services/         # API layer (auth/, posts/, sites/, assets/)
 │   │   └── {domain}/
 │   │       ├── api.ts    # GraphQL operations
 │   │       ├── hooks.ts  # React Query hooks

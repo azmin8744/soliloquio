@@ -21,6 +21,7 @@ pub enum PostMutationResult {
 
 #[derive(InputObject)]
 struct AddPostInput {
+    site_id: Uuid,
     title: String,
     content: String,
     is_published: Option<bool>,
@@ -75,7 +76,9 @@ fn post_error_to_result(e: PostError) -> PostMutationResult {
     let message = e.to_string();
     match e {
         PostError::EmailNotVerified => PostMutationResult::AuthError(AuthError { message }),
-        PostError::NotFound => PostMutationResult::NotFoundError(NotFoundError { message }),
+        PostError::NotFound | PostError::SiteNotFound => {
+            PostMutationResult::NotFoundError(NotFoundError { message })
+        }
         PostError::Validation(_) => {
             PostMutationResult::ValidationError(ValidationErrorType { message })
         }
@@ -86,6 +89,7 @@ fn post_error_to_result(e: PostError) -> PostMutationResult {
 fn model_to_post_type(p: &models::posts::Model) -> PostType {
     PostType {
         id: p.id,
+        site_id: p.site_id,
         title: p.title.clone(),
         markdown_content: p.markdown_content.clone().unwrap_or_default(),
         description: p.description.clone(),

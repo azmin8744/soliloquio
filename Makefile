@@ -1,7 +1,7 @@
 SRCS = schema.sql
 
 
-.PHONY: restore_database restore_schema reset_database graphql_schema backfill_sites
+.PHONY: restore_database restore_schema reset_database graphql_schema
 
 entity:
 	PGPASSWORD=${POSTGRES_PASSWORD} sea-orm-cli generate entity -u "postgres://postgres@localhost:5432/$(DB_NAME)" -o ./packages/models/src -l
@@ -15,12 +15,10 @@ restore_schema:
 
 reset_database: restore_database restore_schema
 
+# e.g. make migrate MIGRATE_ARGS=--dry-run
+# DROP needs: --enable-drop --skip-extension --config-inline 'target_schema: public' (bare --enable-drop drops extensions/topology)
 migrate:
-	PGPASSWORD=$(POSTGRES_PASSWORD) psqldef -U postgres -h localhost $(DB_NAME) < schema.sql
+	PGPASSWORD=$(POSTGRES_PASSWORD) psqldef -U postgres -h localhost $(MIGRATE_ARGS) $(DB_NAME) < schema.sql
 
 graphql_schema:
 	cd tools/schema && cargo run
-
-# Issue #2 Part 1: needs DATABASE_URL. Remove in Part 2.
-backfill_sites:
-	cargo build --workspace && ./target/debug/backfill_sites

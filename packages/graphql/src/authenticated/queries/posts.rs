@@ -30,6 +30,7 @@ impl From<SortDirection> for posts::SortDirection {
 fn model_to_post_type(p: &models::posts::Model) -> PostType {
     PostType {
         id: p.id,
+        site_id: p.site_id,
         title: p.title.clone(),
         markdown_content: p.markdown_content.clone().unwrap_or_default(),
         description: p.description.clone(),
@@ -49,10 +50,11 @@ impl RequiresAuth for PostQueries {}
 
 #[Object]
 impl PostQueries {
-    /// Get paginated posts for the authenticated user
+    /// Get paginated posts of an owned site
     async fn posts(
         &self,
         ctx: &Context<'_>,
+        site_id: Uuid,
         after: Option<String>,
         first: Option<i32>,
         sort_by: Option<PostSortBy>,
@@ -64,7 +66,7 @@ impl PostQueries {
 
         let search = search.as_deref().map(str::trim).filter(|s| !s.is_empty());
         if let Some(q) = search {
-            let found = posts::search(db, user.id, q)
+            let found = posts::search(db, user.id, site_id, q)
                 .await
                 .map_err(|e| async_graphql::Error::new(e.to_string()))?;
             let mut connection = Connection::new(false, false);
@@ -82,6 +84,7 @@ impl PostQueries {
         let result = posts::list(
             db,
             user.id,
+            site_id,
             after.as_deref(),
             first,
             sort_by.into(),
@@ -119,8 +122,14 @@ mod tests {
     use async_graphql::Request;
     use services::authentication::Token;
 
-    const POSTS_QUERY: &str = r#"query($first: Int, $after: String, $sortBy: PostSortBy, $sortDirection: SortDirection) {
-        posts(first: $first, after: $after, sortBy: $sortBy, sortDirection: $sortDirection) {
+    fn posts_req(site_id: uuid::Uuid) -> Request {
+        Request::new(POSTS_QUERY).variables(async_graphql::Variables::from_json(
+            serde_json::json!({ "siteId": site_id }),
+        ))
+    }
+
+    const POSTS_QUERY: &str = r#"query($siteId: UUID!, $first: Int, $after: String, $sortBy: PostSortBy, $sortDirection: SortDirection) {
+        posts(siteId: $siteId, first: $first, after: $after, sortBy: $sortBy, sortDirection: $sortDirection) {
             edges { node { id title } cursor }
             pageInfo { hasNextPage hasPreviousPage endCursor }
         }
@@ -140,7 +149,7 @@ mod tests {
         create_test_post(&db, user.id, "Post 2", "content 2", true).await;
 
         let res = schema
-            .execute(Request::new(POSTS_QUERY).data(Token::new(token)))
+            .execute(posts_req(default_site_id(&db, user.id).await).data(Token::new(token)))
             .await;
         assert!(res.errors.is_empty(), "Errors: {:?}", res.errors);
 
@@ -169,7 +178,7 @@ mod tests {
         let token = create_access_token(&user);
 
         let res = schema
-            .execute(Request::new(POSTS_QUERY).data(Token::new(token)))
+            .execute(posts_req(default_site_id(&db, user.id).await).data(Token::new(token)))
             .await;
         let data = res.data.into_json().unwrap();
 
@@ -195,13 +204,19 @@ mod tests {
         create_test_post(&db, user2.id, "User2 Post", "content", false).await;
 
         let res = schema
-            .execute(Request::new(POSTS_QUERY).data(Token::new(token1)))
+            .execute(posts_req(default_site_id(&db, user1.id).await).data(Token::new(token1.clone())))
             .await;
         let data = res.data.into_json().unwrap();
         let edges = data["posts"]["edges"].as_array().unwrap();
 
         assert_eq!(edges.len(), 1);
         assert_eq!(edges[0]["node"]["title"], "User1 Post");
+
+        // other user's site id -> error, not their posts
+        let res = schema
+            .execute(posts_req(default_site_id(&db, user2.id).await).data(Token::new(token1)))
+            .await;
+        assert_eq!(res.errors[0].message, "Site not found");
 
         cleanup_test_user_by_email(&db, &email1).await;
         cleanup_test_user_by_email(&db, &email2).await;

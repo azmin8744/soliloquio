@@ -10,15 +10,15 @@ Resolvers call `services` only, then map the results to GraphQL types.
 
 ## Module Structure
 -   **`authenticated`**: The main schema roots. Each root is a `MergedObject` combining per-domain objects.
-    -   `queries`: `users`, `posts`, `assets`.
-    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys), `posts`, `assets`. Each mutation file defines its own `InputObject` and `From` conversion into the service input.
+    -   `queries`: `users` (`me`, `apiKeys(siteId)`), `posts` (`posts(siteId)`, `post(id)`), `assets`, `sites` (`sites`, `site(id)`).
+    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys per site), `posts` (`addPost` takes `siteId`), `assets`, `sites` (`createSite`, `updateSite`). Each mutation file defines its own `InputObject` and `From` conversion into the service input.
     -   `subscriptions`: `Subscriptions` plus `on_connection_init`, which handles the WebSocket token handshake.
 -   **`public`**: The public schema.
-    -   `queries`: `posts`, `post`, `author`, all scoped to the user who owns the API key.
+    -   `queries`: `posts`, `post`, `author`, all scoped to the API key's site (no site argument). `author` is the site persona (`id` = site id).
     -   `types`: Public-facing types (`PublicPost`, `PublicAuthor`).
     -   `rate_limiter`: A sliding-window complexity budget per API key.
     -   `build_public_schema`: Reads `PUBLIC_MAX_COMPLEXITY`, `PUBLIC_MAX_DEPTH`, `PUBLIC_COMPLEXITY_BUDGET` and `PUBLIC_COMPLEXITY_WINDOW_SECS`.
--   **`types`**: GraphQL object types for the main schema (`post`, `user`, `asset`, `api_key`, `authorized_user`, `sort`), kept separate from resolver logic.
+-   **`types`**: GraphQL object types for the main schema (`post`, `user`, `site`, `asset`, `api_key`, `authorized_user`, `sort`), kept separate from resolver logic.
 -   **`errors`**: `DbError` and `AuthError`, the GraphQL objects used as variants of mutation result unions.
 -   **`config`**: `SingleUserMode` flag (env `SINGLE_USER_MODE`).
 -   **`utilities`**:

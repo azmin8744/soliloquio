@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import type { User } from "../domains/users.ts";
+import type { Site } from "../domains/sites.ts";
 
 // --- Atom: style utility ---
 
@@ -116,12 +117,105 @@ const LogoutIcon = () => (
   </svg>
 );
 
+const GlobeIcon = () => (
+  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+    />
+  </svg>
+);
+
+export type ActivePage = "posts" | "siteSettings" | "assets" | "settings";
+
 interface NavRailProps {
   user: User | null | undefined;
   isLoading: boolean;
   onLogout: () => void;
   isLoggingOut: boolean;
-  activePage: "posts" | "assets" | "settings";
+  activePage: ActivePage;
+  sites: Site[];
+  /** Current site (URL) or fallback (last used / first). */
+  siteId: string | null;
+}
+
+const sitePath = (siteId: string | null, page: "posts" | "settings") =>
+  siteId ? `/sites/${siteId}/${page}` : "/";
+
+interface SiteSwitcherProps {
+  sites: Site[];
+  siteId: string | null;
+  activePage: ActivePage;
+  /** Menu side: right of rail (desktop) or above bottom nav (mobile). */
+  placement?: "right" | "top";
+  class?: string;
+}
+
+const menuPos = {
+  right: "left-full top-0 pl-2",
+  top: "bottom-full left-0 pb-2",
+};
+
+/** Initial badge; hover/focus opens site menu. */
+export function SiteSwitcher({
+  sites,
+  siteId,
+  activePage,
+  placement = "right",
+  class: cls = "",
+}: SiteSwitcherProps) {
+  const current = sites.find((s) => s.id === siteId);
+  if (!current) return null;
+  const page = activePage === "siteSettings" ? "settings" : "posts";
+  const others = sites.filter((s) => s.id !== current.id);
+  return (
+    <div class={`relative group ${cls}`}>
+      <button
+        type="button"
+        aria-label={`Site: ${current.name}`}
+        aria-haspopup="menu"
+        class="w-9 h-9 rounded-lg bg-gray-700 text-white text-sm font-semibold flex items-center justify-center group-hover:bg-gray-600 transition-colors"
+      >
+        {current.name[0]?.toUpperCase() ?? "?"}
+      </button>
+      {/* pad bridges gap so hover survives pointer travel */}
+      <div
+        class={`absolute z-50 ${menuPos[placement]} invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity`}
+      >
+        <div
+          role="menu"
+          class="w-56 rounded-xl bg-gray-800 border border-gray-700 shadow-lg p-2 text-sm"
+        >
+          <div class="px-3 py-2">
+            <p class="text-[10px] uppercase tracking-wide text-gray-500">
+              Current site
+            </p>
+            <p class="text-white font-medium truncate">{current.name}</p>
+          </div>
+          {others.length > 0 && (
+            <>
+              <div class="my-2 border-t border-gray-700" />
+              <ul>
+                {others.map((s) => (
+                  <li key={s.id}>
+                    <a
+                      role="menuitem"
+                      href={sitePath(s.id, page)}
+                      class="block px-3 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 truncate transition-colors"
+                    >
+                      {s.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function NavRail({
@@ -130,6 +224,8 @@ export function NavRail({
   onLogout,
   isLoggingOut,
   activePage,
+  sites,
+  siteId,
 }: NavRailProps) {
   return (
     <div class="w-16 bg-gray-900 hidden md:flex flex-col items-center py-4 flex-shrink-0">
@@ -137,12 +233,25 @@ export function NavRail({
         <div class="text-white font-bold text-lg mb-2" title="Soliloquio">
           S
         </div>
+        <SiteSwitcher
+          sites={sites}
+          siteId={siteId}
+          activePage={activePage}
+          class="mb-2"
+        />
         <NavRailLink
-          href="/posts"
+          href={sitePath(siteId, "posts")}
           active={activePage === "posts"}
           title="Posts"
         >
           <PostsIcon />
+        </NavRailLink>
+        <NavRailLink
+          href={sitePath(siteId, "settings")}
+          active={activePage === "siteSettings"}
+          title="Site settings"
+        >
+          <GlobeIcon />
         </NavRailLink>
         <NavRailLink
           href="/assets"
@@ -191,6 +300,8 @@ export function BottomNav({
   onLogout,
   isLoggingOut,
   activePage,
+  sites,
+  siteId,
 }: NavRailProps) {
   if (!isLoading && !user) return null;
 
@@ -201,9 +312,22 @@ export function BottomNav({
 
   return (
     <nav class="md:hidden fixed bottom-0 inset-x-0 h-14 bg-gray-900 flex items-center justify-around z-50 border-t border-gray-800">
-      <a href="/posts" class={item(activePage === "posts")}>
+      <SiteSwitcher
+        sites={sites}
+        siteId={siteId}
+        activePage={activePage}
+        placement="top"
+      />
+      <a href={sitePath(siteId, "posts")} class={item(activePage === "posts")}>
         <PostsIcon />
         <span class="text-[10px]">Posts</span>
+      </a>
+      <a
+        href={sitePath(siteId, "settings")}
+        class={item(activePage === "siteSettings")}
+      >
+        <GlobeIcon />
+        <span class="text-[10px]">Site</span>
       </a>
       <a href="/assets" class={item(activePage === "assets")}>
         <AssetsIcon />

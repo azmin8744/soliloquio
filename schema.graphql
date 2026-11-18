@@ -1,4 +1,5 @@
 input AddPostInput {
+	siteId: UUID!
 	title: String!
 	content: String!
 	isPublished: Boolean
@@ -9,6 +10,7 @@ input AddPostInput {
 
 type ApiKeyInfo {
 	id: UUID!
+	siteId: UUID!
 	label: String!
 	lastUsedAt: NaiveDateTime
 	createdAt: NaiveDateTime!
@@ -78,12 +80,21 @@ input ChangePasswordInput {
 
 union ChangePasswordResult = PasswordChangeSuccess | ValidationErrorType | AuthError | DbError
 
-union CreateApiKeyMutationResult = CreateApiKeyResult | AuthError | DbError
+union CreateApiKeyMutationResult = CreateApiKeyResult | AuthError | NotFoundError | DbError
 
 type CreateApiKeyResult {
 	id: UUID!
+	siteId: UUID!
 	label: String!
 	rawKey: String!
+}
+
+input CreateSiteInput {
+	name: String!
+	slug: String!
+	siteTitle: String
+	displayName: String
+	bio: String
 }
 
 type DbError {
@@ -123,9 +134,11 @@ type Mutations {
 	verifyEmail(token: String!): VerifyEmailResult!
 	resendVerificationEmail: ResendVerificationEmailResult!
 	updateUser(input: UpdateUserInput!): UpdateUserResult!
-	createApiKey(label: String!): CreateApiKeyMutationResult!
+	createApiKey(siteId: UUID!, label: String!): CreateApiKeyMutationResult!
 	revokeApiKey(id: UUID!): RevokeApiKeyMutationResult!
 	deleteAsset(id: UUID!): AssetMutationResult!
+	createSite(input: CreateSiteInput!): SiteMutationResult!
+	updateSite(input: UpdateSiteInput!): SiteMutationResult!
 }
 
 """
@@ -173,6 +186,7 @@ type PasswordResetSuccess {
 
 type Post {
 	id: UUID!
+	siteId: UUID!
 	title: String!
 	isPublished: Boolean!
 	firstPublishedAt: NaiveDateTime
@@ -233,16 +247,24 @@ type Queries {
 	Get the currently authenticated user's profile
 	"""
 	me: User!
-	apiKeys: [ApiKeyInfo!]!
+	apiKeys(siteId: UUID!): [ApiKeyInfo!]!
 	"""
-	Get paginated posts for the authenticated user
+	Get paginated posts of an owned site
 	"""
-	posts(after: String, first: Int, sortBy: PostSortBy, sortDirection: SortDirection, search: String): PostConnection!
+	posts(siteId: UUID!, after: String, first: Int, sortBy: PostSortBy, sortDirection: SortDirection, search: String): PostConnection!
 	"""
 	Get a specific post by ID for the authenticated user
 	"""
 	post(id: UUID!): Post
 	assets(after: String, first: Int): AssetConnection!
+	"""
+	Sites owned by the authenticated user, oldest first
+	"""
+	sites: [Site!]!
+	"""
+	Owned site by id; null if missing or not owned
+	"""
+	site(id: UUID!): Site
 }
 
 union RefreshAccessTokenResult = AuthorizedUser | AuthError
@@ -270,6 +292,19 @@ input SignUpInput {
 }
 
 union SignUpResult = AuthorizedUser | ValidationErrorType | AuthError | DbError
+
+type Site {
+	id: UUID!
+	name: String!
+	slug: String!
+	siteTitle: String
+	displayName: String
+	bio: String
+	createdAt: NaiveDateTime!
+	updatedAt: NaiveDateTime!
+}
+
+union SiteMutationResult = Site | ValidationErrorType | AuthError | NotFoundError | DbError
 
 enum SortDirection {
 	ASC
@@ -302,10 +337,20 @@ input UpdatePostInput {
 	coverImage: String
 }
 
-input UpdateUserInput {
-	email: String!
+"""
+Full replace: omitted optional fields are cleared.
+"""
+input UpdateSiteInput {
+	id: UUID!
+	name: String!
+	slug: String!
+	siteTitle: String
 	displayName: String
 	bio: String
+}
+
+input UpdateUserInput {
+	email: String!
 }
 
 union UpdateUserResult = User | ValidationErrorType | AuthError | DbError
@@ -314,8 +359,6 @@ type User {
 	id: UUID!
 	email: String!
 	emailVerifiedAt: NaiveDateTime
-	displayName: String
-	bio: String
 	createdAt: NaiveDateTime
 	updatedAt: NaiveDateTime
 }

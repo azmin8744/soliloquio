@@ -72,7 +72,7 @@ const CHANGE_PASSWORD_MUTATION = `
 const UPDATE_USER_MUTATION = `
   mutation UpdateUser($input: UpdateUserInput!) {
     updateUser(input: $input) {
-      ... on User { id email displayName bio }
+      ... on User { id email }
       ... on ValidationErrorType { message }
       ... on AuthError { message }
       ... on DbError { message }
@@ -81,10 +81,11 @@ const UPDATE_USER_MUTATION = `
 `;
 
 const CREATE_API_KEY_MUTATION = `
-  mutation CreateApiKey($label: String!) {
-    createApiKey(label: $label) {
+  mutation CreateApiKey($siteId: UUID!, $label: String!) {
+    createApiKey(siteId: $siteId, label: $label) {
       ... on CreateApiKeyResult { id label rawKey }
       ... on AuthError { message }
+      ... on NotFoundError { message }
       ... on DbError { message }
     }
   }
@@ -101,8 +102,8 @@ const REVOKE_API_KEY_MUTATION = `
 `;
 
 const API_KEYS_QUERY = `
-  query ApiKeys {
-    apiKeys { id label lastUsedAt createdAt }
+  query ApiKeys($siteId: UUID!) {
+    apiKeys(siteId: $siteId) { id label lastUsedAt createdAt }
   }
 `;
 
@@ -153,8 +154,6 @@ const ME_QUERY = `
       id
       email
       emailVerifiedAt
-      displayName
-      bio
       createdAt
       updatedAt
     }
@@ -251,17 +250,22 @@ export async function getMe(): Promise<User | null> {
   }
 }
 
-export async function getApiKeys(): Promise<ApiKey[]> {
+export async function getApiKeys(siteId: string): Promise<ApiKey[]> {
   const client = getGraphQLClient();
-  const data = await client.request<{ apiKeys: ApiKey[] }>(API_KEYS_QUERY);
+  const data = await client.request<{ apiKeys: ApiKey[] }>(API_KEYS_QUERY, {
+    siteId,
+  });
   return data.apiKeys;
 }
 
-export async function createApiKey(label: string): Promise<UserMutationResult> {
+export async function createApiKey(
+  siteId: string,
+  label: string,
+): Promise<UserMutationResult> {
   const client = getGraphQLClient();
   const data = await client.request<{ createApiKey: UserMutationResult }>(
     CREATE_API_KEY_MUTATION,
-    { label },
+    { siteId, label },
   );
   return data.createApiKey;
 }

@@ -14,6 +14,7 @@ export interface PostConnection {
 }
 
 export interface AddPostInput {
+  siteId: UUID;
   title: string;
   content: string;
   isPublished?: boolean;

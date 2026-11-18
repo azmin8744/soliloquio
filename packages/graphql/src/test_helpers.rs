@@ -67,22 +67,32 @@ pub async fn create_test_user_with_password(
     user.insert(db).await.expect("Failed to create test user")
 }
 
+/// User's default site id, created if missing.
+pub async fn default_site_id(db: &DatabaseConnection, user_id: Uuid) -> Uuid {
+    services::sites::ensure_default(db, user_id).await.unwrap().id
+}
+
 pub async fn mark_email_verified(db: &DatabaseConnection, user: users::Model) -> users::Model {
     let mut am = user.into_active_model();
     am.email_verified_at = ActiveValue::Set(Some(Utc::now().naive_utc()));
     am.update(db).await.expect("Failed to verify test user")
 }
 
+/// Deletes user's posts first (posts FKs don't cascade).
 pub async fn cleanup_test_user(db: &DatabaseConnection, user_id: Uuid) {
+    use models::posts;
+    posts::Entity::delete_many()
+        .filter(posts::Column::UserId.eq(user_id))
+        .exec(db)
+        .await
+        .ok();
     users::Entity::delete_by_id(user_id).exec(db).await.ok();
 }
 
 pub async fn cleanup_test_user_by_email(db: &DatabaseConnection, email: &str) {
-    users::Entity::delete_many()
-        .filter(users::Column::Email.eq(email))
-        .exec(db)
-        .await
-        .ok();
+    if let Ok(Some(u)) = users::Entity::find().filter(users::Column::Email.eq(email)).one(db).await {
+        cleanup_test_user(db, u.id).await;
+    }
 }
 
 pub fn generate_unique_email(prefix: &str) -> String {
@@ -113,6 +123,7 @@ pub async fn create_test_post(
         title: ActiveValue::Set(title.to_string()),
         markdown_content: ActiveValue::Set(Some(content.to_string())),
         user_id: ActiveValue::Set(user_id),
+        site_id: ActiveValue::Set(default_site_id(db, user_id).await),
         is_published: ActiveValue::Set(is_published),
         first_published_at: ActiveValue::Set(first_published_at),
         created_at: ActiveValue::Set(chrono::Utc::now().naive_utc()),

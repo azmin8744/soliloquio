@@ -1,6 +1,7 @@
 use chrono::NaiveDateTime;
 use repositories::{PostModel as Model, UserModel};
 use repositories::PostRepository;
+use crate::sites::{self, SiteError};
 use sea_orm::DatabaseConnection;
 use std::fmt;
 use url::Url;
@@ -12,6 +13,7 @@ pub use repositories::{PaginatedPosts, PostSortBy, SortDirection};
 pub enum PostError {
     EmailNotVerified,
     NotFound,
+    SiteNotFound,
     Validation(String),
     Db(String),
 }
@@ -21,6 +23,7 @@ impl fmt::Display for PostError {
         match self {
             PostError::EmailNotVerified => f.write_str("Email not verified"),
             PostError::NotFound => f.write_str("Post not found"),
+            PostError::SiteNotFound => f.write_str("Site not found"),
             PostError::Validation(m) | PostError::Db(m) => f.write_str(m),
         }
     }
@@ -69,6 +72,15 @@ async fn require_owned(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Resu
     }
 }
 
+impl From<SiteError> for PostError {
+    fn from(e: SiteError) -> Self {
+        match e {
+            SiteError::NotFound => PostError::SiteNotFound,
+            e => PostError::Db(e.to_string()),
+        }
+    }
+}
+
 fn require_verified(user: &UserModel) -> Result<(), PostError> {
     match user.email_verified_at {
         Some(_) => Ok(()),
@@ -79,13 +91,16 @@ fn require_verified(user: &UserModel) -> Result<(), PostError> {
 pub async fn create(
     db: &DatabaseConnection,
     user: &UserModel,
+    site_id: Uuid,
     input: PostInput,
 ) -> Result<Model, PostError> {
     require_verified(user)?;
     validate(&input)?;
+    sites::get_owned(db, user.id, site_id).await?;
     PostRepository::create_post(
         db,
         user.id,
+        site_id,
         input.title,
         input.content,
         input.is_published.unwrap_or(false),
@@ -136,12 +151,14 @@ pub async fn delete(
 pub async fn list(
     db: &DatabaseConnection,
     user_id: Uuid,
+    site_id: Uuid,
     after: Option<&str>,
     first: Option<i32>,
     sort_by: PostSortBy,
     sort_dir: SortDirection,
 ) -> Result<PaginatedPosts, PostError> {
-    PostRepository::get_posts(db, user_id, after, first, sort_by, sort_dir)
+    sites::get_owned(db, user_id, site_id).await?;
+    PostRepository::get_posts(db, site_id, after, first, sort_by, sort_dir)
         .await
         .map_err(PostError::Db)
 }
@@ -149,9 +166,11 @@ pub async fn list(
 pub async fn search(
     db: &DatabaseConnection,
     user_id: Uuid,
+    site_id: Uuid,
     q: &str,
 ) -> Result<Vec<Model>, PostError> {
-    PostRepository::search_posts(db, user_id, q)
+    sites::get_owned(db, user_id, site_id).await?;
+    PostRepository::search_posts(db, site_id, q)
         .await
         .map_err(PostError::Db)
 }
@@ -168,63 +187,63 @@ pub async fn get(
 
 pub async fn list_published(
     db: &DatabaseConnection,
-    user_id: Uuid,
+    site_id: Uuid,
     page: Option<i32>,
     first: Option<i32>,
     sort_by: PostSortBy,
     sort_dir: SortDirection,
 ) -> Result<PaginatedPosts, PostError> {
-    PostRepository::get_published_posts(db, user_id, page, first, sort_by, sort_dir)
+    PostRepository::get_published_posts(db, site_id, page, first, sort_by, sort_dir)
         .await
         .map_err(PostError::Db)
 }
 
 pub async fn search_published(
     db: &DatabaseConnection,
-    user_id: Uuid,
+    site_id: Uuid,
     q: &str,
 ) -> Result<Vec<Model>, PostError> {
-    PostRepository::search_published_posts(db, user_id, q)
+    PostRepository::search_published_posts(db, site_id, q)
         .await
         .map_err(PostError::Db)
 }
 
 pub async fn get_published(
     db: &DatabaseConnection,
-    user_id: Uuid,
+    site_id: Uuid,
     id: Uuid,
 ) -> Result<Option<Model>, PostError> {
-    PostRepository::get_published_post(db, user_id, id)
+    PostRepository::get_published_post(db, site_id, id)
         .await
         .map_err(PostError::Db)
 }
 
 pub async fn get_published_by_slug(
     db: &DatabaseConnection,
-    user_id: Uuid,
+    site_id: Uuid,
     slug: &str,
 ) -> Result<Option<Model>, PostError> {
-    PostRepository::get_published_post_by_slug(db, user_id, slug)
+    PostRepository::get_published_post_by_slug(db, site_id, slug)
         .await
         .map_err(PostError::Db)
 }
 
 pub async fn prev_published(
     db: &DatabaseConnection,
-    user_id: Uuid,
+    site_id: Uuid,
     before: NaiveDateTime,
 ) -> Result<Option<Model>, PostError> {
-    PostRepository::get_prev_published_post(db, user_id, before)
+    PostRepository::get_prev_published_post(db, site_id, before)
         .await
         .map_err(PostError::Db)
 }
 
 pub async fn next_published(
     db: &DatabaseConnection,
-    user_id: Uuid,
+    site_id: Uuid,
     after: NaiveDateTime,
 ) -> Result<Option<Model>, PostError> {
-    PostRepository::get_next_published_post(db, user_id, after)
+    PostRepository::get_next_published_post(db, site_id, after)
         .await
         .map_err(PostError::Db)
 }
@@ -292,8 +311,6 @@ mod tests {
             email_verified_at: None,
             created_at: None,
             updated_at: None,
-            display_name: None,
-            bio: None,
         };
         assert_eq!(require_verified(&user), Err(PostError::EmailNotVerified));
         user.email_verified_at = Some(chrono::Utc::now().naive_utc());

@@ -6,7 +6,7 @@ create table posts (
     slug text,
     cover_image text,
     user_id uuid not null,
-    site_id uuid,
+    site_id uuid not null,
     is_published boolean default false not null,
     first_published_at timestamp,
     created_at timestamp default current_timestamp not null,
@@ -18,8 +18,6 @@ create table users (
     email text not null unique,
     password text not null,
     email_verified_at timestamp,
-    display_name text,
-    bio text,
     created_at timestamp default current_timestamp,
     updated_at timestamp default current_timestamp
 );
@@ -66,11 +64,11 @@ create index idx_refresh_tokens_expires_at on refresh_tokens(expires_at);
 alter table posts add constraint fk_user_id foreign key (user_id) references users (id);
 alter table posts add constraint fk_posts_site foreign key (site_id) references sites (id);
 
-create index idx_posts_user_pagination on posts (user_id, created_at desc, id desc);
-create index idx_posts_user_updated_at on posts (user_id, updated_at desc, id desc);
-create index idx_posts_user_title on posts (user_id, title asc, id asc);
-create index idx_posts_user_first_published on posts (user_id, first_published_at desc, id desc) where first_published_at is not null;
-create unique index idx_posts_user_slug on posts (user_id, slug);
+create index idx_posts_site_pagination on posts (site_id, created_at desc, id desc);
+create index idx_posts_site_updated_at on posts (site_id, updated_at desc, id desc);
+create index idx_posts_site_title on posts (site_id, title asc, id asc);
+create index idx_posts_site_first_published on posts (site_id, first_published_at desc, id desc) where first_published_at is not null;
+create unique index idx_posts_site_slug on posts (site_id, slug);
 
 create index idx_vt_token_hash on verification_tokens(token_hash);
 create index idx_vt_user_id on verification_tokens(user_id);
@@ -78,14 +76,14 @@ create index idx_vt_user_id on verification_tokens(user_id);
 create table api_keys (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
-    site_id uuid,
+    site_id uuid not null,
     key_hash varchar(255) not null unique,
     label text not null,
     last_used_at timestamp,
     created_at timestamp default current_timestamp not null
 );
-create index idx_api_keys_user on api_keys(user_id);
-alter table api_keys add constraint fk_api_keys_site foreign key (site_id) references sites (id);
+create index idx_api_keys_site on api_keys(site_id);
+alter table api_keys add constraint fk_api_keys_site foreign key (site_id) references sites (id) on delete cascade;
 
 CREATE TABLE assets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

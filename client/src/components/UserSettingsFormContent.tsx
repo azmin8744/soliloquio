@@ -10,20 +10,14 @@ import { Input } from "./Input.tsx";
 export default function UserSettingsFormContent() {
   const { data: user, isLoading } = useMe();
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [bio, setBio] = useState("");
   const [message, setMessage] = useState<{
     text: string;
     type: "success" | "error";
   } | null>(null);
 
   useEffect(() => {
-    if (user) {
-      if (user.email) setEmail(user.email);
-      if (user.displayName) setDisplayName(user.displayName);
-      if (user.bio) setBio(user.bio);
-    }
-  }, [user?.email, user?.displayName, user?.bio]);
+    if (user?.email) setEmail(user.email);
+  }, [user?.email]);
 
   const updateUserMutation = useUpdateUser();
   const resendMutation = useResendVerificationEmail();
@@ -32,16 +26,12 @@ export default function UserSettingsFormContent() {
     e.preventDefault();
     setMessage(null);
     updateUserMutation.mutate(
-      {
-        email,
-        displayName: displayName || undefined,
-        bio: bio || undefined,
-      },
+      { email },
       {
         onSuccess: (data) => {
           if ("email" in data) {
             setMessage({
-              text: "Profile updated successfully",
+              text: "Account updated successfully",
               type: "success",
             });
           } else if ("message" in data) {
@@ -102,25 +92,6 @@ export default function UserSettingsFormContent() {
           onInput={(e) => setEmail(e.currentTarget.value)}
           required
         />
-        <Input
-          id="displayName"
-          label="Display Name"
-          type="text"
-          value={displayName}
-          onInput={(e) => setDisplayName(e.currentTarget.value)}
-        />
-        <div>
-          <label class="block text-sm font-medium text-gray-700" for="bio">
-            Bio
-          </label>
-          <textarea
-            id="bio"
-            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border px-3 py-2"
-            rows={3}
-            value={bio}
-            onInput={(e) => setBio((e.target as HTMLTextAreaElement).value)}
-          />
-        </div>
 
         {message && (
           <div

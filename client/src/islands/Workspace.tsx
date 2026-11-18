@@ -27,14 +27,18 @@ import {
 } from "../utils/workspace_signals.ts";
 import type { EditorBuffer, MetaPaneTab } from "../utils/workspace_signals.ts";
 import { useAutoSave } from "../utils/use_auto_save.ts";
+import { recoveryKey, setLastSite } from "../utils/site_storage.ts";
 import { PostTabs } from "../components/PostTabs.tsx";
 import { EditorPane } from "../components/EditorPane.tsx";
 import { MetadataPane } from "../components/MetadataPane.tsx";
 import { EmailVerificationBanner } from "../components/EmailVerificationBanner.tsx";
 
-const RECOVERY_KEY = "soliloquio_editor_recovery";
+interface WorkspaceProps {
+  siteId: string;
+}
 
-function WorkspaceInner() {
+function WorkspaceInner({ siteId }: WorkspaceProps) {
+  const recovery = recoveryKey(siteId);
   const { data: user, isLoading: authLoading } = useMe();
   const currentSort = sortSignal.value;
   const currentSearch = searchSignal.value;
@@ -44,7 +48,7 @@ function WorkspaceInner() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = usePosts(currentSort, currentSearch);
+  } = usePosts(siteId, currentSort, currentSearch);
   const createPost = useCreatePost();
   const updatePost = useUpdatePost();
   const deletePost = useDeletePost();
@@ -63,17 +67,18 @@ function WorkspaceInner() {
 
   // Check localStorage recovery on mount
   useEffect(() => {
+    setLastSite(siteId);
     try {
-      const saved = localStorage.getItem(RECOVERY_KEY);
+      const saved = localStorage.getItem(recovery);
       if (saved) setRecoveryToast(true);
     } catch {
       /* noop */
     }
-  }, []);
+  }, [recovery, siteId]);
 
   const restoreBuffer = useCallback(() => {
     try {
-      const raw = localStorage.getItem(RECOVERY_KEY);
+      const raw = localStorage.getItem(recovery);
       if (!raw) return;
       const { postId, buffer } = JSON.parse(raw);
       if (postId && buffer) {
@@ -89,21 +94,21 @@ function WorkspaceInner() {
           coverImage: "",
         };
       }
-      localStorage.removeItem(RECOVERY_KEY);
+      localStorage.removeItem(recovery);
     } catch {
       /* noop */
     }
     setRecoveryToast(false);
-  }, []);
+  }, [recovery]);
 
   const dismissRecovery = useCallback(() => {
     try {
-      localStorage.removeItem(RECOVERY_KEY);
+      localStorage.removeItem(recovery);
     } catch {
       /* noop */
     }
     setRecoveryToast(false);
-  }, []);
+  }, [recovery]);
 
   // Save handler
   const doSave = useCallback(async () => {
@@ -156,7 +161,7 @@ function WorkspaceInner() {
   // New post
   const handleNewPost = useCallback(() => {
     createPost.mutate(
-      { title: "Untitled", content: "", isPublished: false },
+      { siteId, title: "Untitled", content: "", isPublished: false },
       {
         onSuccess: (data) => {
           if ("id" in data) {
@@ -167,7 +172,7 @@ function WorkspaceInner() {
         },
       },
     );
-  }, []);
+  }, [siteId]);
 
   // Delete
   const handleDelete = useCallback(() => {
@@ -314,10 +319,10 @@ function WorkspaceInner() {
   );
 }
 
-export default function Workspace() {
+export default function Workspace({ siteId }: WorkspaceProps) {
   return (
     <QueryClientProvider client={getQueryClient()}>
-      <WorkspaceInner />
+      <WorkspaceInner siteId={siteId} />
     </QueryClientProvider>
   );
 }
