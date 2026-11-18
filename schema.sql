@@ -6,6 +6,7 @@ create table posts (
     slug text,
     cover_image text,
     user_id uuid not null,
+    site_id uuid,
     is_published boolean default false not null,
     first_published_at timestamp,
     created_at timestamp default current_timestamp not null,
@@ -22,6 +23,19 @@ create table users (
     created_at timestamp default current_timestamp,
     updated_at timestamp default current_timestamp
 );
+
+create table sites (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    name text not null,
+    slug text not null,
+    site_title text,
+    display_name text,
+    bio text,
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null
+);
+create unique index idx_sites_user_slug on sites (user_id, slug);
 
 create table refresh_tokens (
     id uuid primary key default gen_random_uuid(),
@@ -50,6 +64,7 @@ create index idx_refresh_tokens_token_hash on refresh_tokens(token_hash);
 create index idx_refresh_tokens_expires_at on refresh_tokens(expires_at);
 
 alter table posts add constraint fk_user_id foreign key (user_id) references users (id);
+alter table posts add constraint fk_posts_site foreign key (site_id) references sites (id);
 
 create index idx_posts_user_pagination on posts (user_id, created_at desc, id desc);
 create index idx_posts_user_updated_at on posts (user_id, updated_at desc, id desc);
@@ -63,12 +78,14 @@ create index idx_vt_user_id on verification_tokens(user_id);
 create table api_keys (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
+    site_id uuid,
     key_hash varchar(255) not null unique,
     label text not null,
     last_used_at timestamp,
     created_at timestamp default current_timestamp not null
 );
 create index idx_api_keys_user on api_keys(user_id);
+alter table api_keys add constraint fk_api_keys_site foreign key (site_id) references sites (id);
 
 CREATE TABLE assets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

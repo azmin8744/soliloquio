@@ -4,8 +4,8 @@
 The `packages/services` package holds business logic: posts, auth/tokens, API keys, verification tokens, email, asset storage and validation. Its modules are plain async functions that take a `&DatabaseConnection`.
 
 -   **Dependencies**: `services` → `repositories` → `data-access-objects` → `models`. `repositories` must not depend on `services`, because that would create a crate cycle.
--   **Persistence only via `repositories`**: Every module reads and writes through a repository (`UserRepository`, `PostRepository`, `AssetRepository`, `ApiKeyRepository`, `RefreshTokenRepository`, `VerificationTokenRepository`). `graphql` (and `src/upload.rs`) call only `services`.
--   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
+-   **Persistence only via `repositories`**: Every module reads and writes through a repository (`UserRepository`, `PostRepository`, `AssetRepository`, `ApiKeyRepository`, `SiteRepository`, `RefreshTokenRepository`, `VerificationTokenRepository`). `graphql` (and `src/upload.rs`) call only `services`.
+-   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `SiteModel`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
 -   **`sea_orm`** stays a dependency, for `DatabaseConnection`, `DbErr` and transactions.
 
 ## Module Structure
@@ -21,7 +21,7 @@ Modules exported from `lib.rs`:
 -   **`users`**: Wraps `UserRepository`; owns argon2 hashing/verification.
     -   `sign_up` (single-user-mode gate), `authenticate` (sign-in credential check), `change_password`, `reset_password` (validates password before consuming the token), `verify_email`, `update` (email uniqueness → `EmailTaken`; returns `email_changed`).
     -   Both password changes revoke all refresh tokens.
-    -   Reads: `get`, `find_by_email`. Helper: `send_verification_email` (best effort, used by resolvers).
+    -   Reads: `get`, `find_by_email`, `list_all`. Helper: `send_verification_email` (best effort, used by resolvers).
     -   Input structs (`SignUpInput`, `SignInInput`, `ChangePasswordInput`, `UpdateUserInput`) implement `InputValidator`.
     -   Errors: `UserError { Validation, InvalidCredentials, InvalidToken, EmailTaken, RegistrationDisabled, Internal, Db }`.
 
@@ -30,6 +30,7 @@ Modules exported from `lib.rs`:
     -   `refresh_token`: Create, validate and revoke refresh tokens, including revoke-all and cleanup of expired tokens. Tokens are stored hashed in `refresh_tokens`.
     -   `authenticator`: `get_user(db, token)` resolves the user from an access token.
     -   `claims`: The JWT claims struct.
+-   **`sites`**: Issue #2 Part 1 (migration only). `ensure_default` (slug `default`, copies `display_name`/`bio` from user) and `backfill_user` (assigns default site to user's posts/api_keys with NULL `site_id`, one txn, idempotent). Used by `tools/backfill_sites` (`make backfill_sites`; prod: `migrate` image `backfill`). Create paths don't set `site_id` yet, so re-run right before Part 2 makes it NOT NULL.
 -   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `validate` returns the owning user's id.
 -   **`verification_token`**: Defines `create_token`, `consume_token` and `cleanup_expired`. These tokens are used for email verification and password reset.
     -   `consume_token` marks the token used with one conditional UPDATE (`used_at IS NULL AND expires_at > now`), so a token can't be used twice. Unknown, used and expired tokens all return the same `Invalid` error.

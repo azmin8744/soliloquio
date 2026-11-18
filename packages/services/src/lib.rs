@@ -2,6 +2,7 @@ pub mod api_keys;
 pub mod assets;
 pub mod authentication;
 pub mod posts;
+pub mod sites;
 pub mod users;
 pub mod validation;
 pub mod email;

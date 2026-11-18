@@ -39,6 +39,11 @@ impl UserRepository {
         UserDao::find_by_id(db, id).await
     }
 
+    /// Oldest first.
+    pub async fn list_all(db: &DatabaseConnection) -> Result<Vec<Model>, DbErr> {
+        UserDao::find_all(db).await
+    }
+
     pub async fn find_by_email(
         db: &DatabaseConnection,
         email: &str,

@@ -281,6 +281,13 @@ pub async fn get(db: &DatabaseConnection, id: Uuid) -> Result<Option<Model>, Use
         .map_err(|e| UserError::Db(e.to_string()))
 }
 
+/// Oldest first.
+pub async fn list_all(db: &DatabaseConnection) -> Result<Vec<Model>, UserError> {
+    UserRepository::list_all(db)
+        .await
+        .map_err(|e| UserError::Db(e.to_string()))
+}
+
 pub async fn find_by_email(
     db: &DatabaseConnection,
     email: &str,

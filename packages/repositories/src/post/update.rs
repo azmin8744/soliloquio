@@ -6,6 +6,15 @@ use sea_orm::*;
 use super::PostRepository;
 
 impl PostRepository {
+    /// Sets `site_id` on user's posts lacking one. Returns rows affected.
+    pub async fn assign_site_where_null<C: ConnectionTrait>(
+        conn: &C,
+        user_id: Uuid,
+        site_id: Uuid,
+    ) -> Result<u64, DbErr> {
+        PostDao::assign_site_where_null(conn, user_id, site_id).await
+    }
+
     pub async fn update_post(
         db: &DatabaseConnection,
         user_id: Uuid,
