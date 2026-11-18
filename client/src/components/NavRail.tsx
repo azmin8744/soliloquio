@@ -148,40 +148,72 @@ interface SiteSwitcherProps {
   sites: Site[];
   siteId: string | null;
   activePage: ActivePage;
+  /** Menu side: right of rail (desktop) or above bottom nav (mobile). */
+  placement?: "right" | "top";
   class?: string;
 }
 
-/** Initial badge with a transparent native select on top. */
+const menuPos = {
+  right: "left-full top-0 pl-2",
+  top: "bottom-full left-0 pb-2",
+};
+
+/** Initial badge; hover/focus opens site menu. */
 export function SiteSwitcher({
   sites,
   siteId,
   activePage,
+  placement = "right",
   class: cls = "",
 }: SiteSwitcherProps) {
   const current = sites.find((s) => s.id === siteId);
   if (!current) return null;
-  const onChange = (e: Event) => {
-    const id = (e.target as HTMLSelectElement).value;
-    const page = activePage === "siteSettings" ? "settings" : "posts";
-    globalThis.location.href = sitePath(id, page);
-  };
+  const page = activePage === "siteSettings" ? "settings" : "posts";
+  const others = sites.filter((s) => s.id !== current.id);
   return (
-    <div class={`relative ${cls}`} title={`Site: ${current.name}`}>
-      <div class="w-9 h-9 rounded-lg bg-gray-700 text-white text-sm font-semibold flex items-center justify-center">
-        {current.name[0]?.toUpperCase() ?? "?"}
-      </div>
-      <select
-        aria-label="Switch site"
-        class="absolute inset-0 opacity-0 cursor-pointer"
-        value={current.id}
-        onChange={onChange}
+    <div class={`relative group ${cls}`}>
+      <button
+        type="button"
+        aria-label={`Site: ${current.name}`}
+        aria-haspopup="menu"
+        class="w-9 h-9 rounded-lg bg-gray-700 text-white text-sm font-semibold flex items-center justify-center group-hover:bg-gray-600 transition-colors"
       >
-        {sites.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
+        {current.name[0]?.toUpperCase() ?? "?"}
+      </button>
+      {/* pad bridges gap so hover survives pointer travel */}
+      <div
+        class={`absolute z-50 ${menuPos[placement]} invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity`}
+      >
+        <div
+          role="menu"
+          class="w-56 rounded-xl bg-gray-800 border border-gray-700 shadow-lg p-2 text-sm"
+        >
+          <div class="px-3 py-2">
+            <p class="text-[10px] uppercase tracking-wide text-gray-500">
+              Current site
+            </p>
+            <p class="text-white font-medium truncate">{current.name}</p>
+          </div>
+          {others.length > 0 && (
+            <>
+              <div class="my-2 border-t border-gray-700" />
+              <ul>
+                {others.map((s) => (
+                  <li key={s.id}>
+                    <a
+                      role="menuitem"
+                      href={sitePath(s.id, page)}
+                      class="block px-3 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 truncate transition-colors"
+                    >
+                      {s.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -280,7 +312,12 @@ export function BottomNav({
 
   return (
     <nav class="md:hidden fixed bottom-0 inset-x-0 h-14 bg-gray-900 flex items-center justify-around z-50 border-t border-gray-800">
-      <SiteSwitcher sites={sites} siteId={siteId} activePage={activePage} />
+      <SiteSwitcher
+        sites={sites}
+        siteId={siteId}
+        activePage={activePage}
+        placement="top"
+      />
       <a href={sitePath(siteId, "posts")} class={item(activePage === "posts")}>
         <PostsIcon />
         <span class="text-[10px]">Posts</span>
