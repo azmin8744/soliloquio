@@ -56,13 +56,14 @@ docker-compose -f compose.prod.yml up -d
 
 ### Migration
 
-The `migrate` image (`Dockerfile.migrate`, pushed by CI as `registry.example.com/soliloquio/soliloquio/migrate`) applies `schema.sql` with psqldef. Run it on the compose network (`<project>_default`, see `docker network ls`):
+The `migrate` image (`Dockerfile.migrate`) applies `schema.sql` with psqldef. Build it locally, then run it on the compose network (`<project>_default`, see `docker network ls`):
 
 ```sh
+docker build -f Dockerfile.migrate -t soliloquio-migrate .
 docker run --rm --network soliloquio_default --env-file .env \
-  registry.example.com/soliloquio/soliloquio/migrate migrate --dry-run   # preview
+  soliloquio-migrate migrate --dry-run   # preview
 docker run --rm --network soliloquio_default --env-file .env \
-  registry.example.com/soliloquio/soliloquio/migrate migrate
+  soliloquio-migrate migrate
 ```
 
 Env: `POSTGRES_PASSWORD` (required), `DB_HOST` (default `database`), `DB_PORT` (`5432`), `DB_USER` (`postgres`), `DB_NAME` (`soliloquio`). Extra args go to psqldef.
@@ -76,16 +77,6 @@ docker run --rm --network soliloquio_default --env-file .env \
 ```
 
 Locally: `make migrate MIGRATE_ARGS="--enable-drop --skip-extension --config-inline 'target_schema: public'"`.
-
-#### Issue #2 Part 2 upgrade (sites NOT NULL)
-
-The Part 1 app writes posts/api_keys without `site_id`, signs up users without a site and still edits `users.display_name`/`bio`. Anything written after the last backfill breaks `SET NOT NULL` or is lost when the columns drop. So write nothing in between:
-
-1. Stop the app (`docker compose -f compose.prod.yml stop backend frontend`).
-2. Backfill with the **Part 1** migrate image, pinned by its commit tag (`:latest` is Part 2 once merged): `... migrate:<part1-sha> backfill` (needs `DATABASE_URL`, e.g. `@database:5432`).
-3. Part 2 image: run the scoped `--enable-drop` command above with `--dry-run`. Expect `SET NOT NULL` ×2, new `idx_posts_site_*` / `idx_api_keys_site`, drops of `idx_posts_user_*` / `idx_api_keys_user`, `fk_api_keys_site` drop+add, drop `users.bio` / `display_name`, `posts_search_idx` drop+recreate. Without `--enable-drop`, the old unique `idx_posts_user_slug` stays and the same slug can't be used on two sites.
-4. Apply (same command without `--dry-run`).
-5. Deploy Part 2 app + frontend together (admin GraphQL is breaking), start them.
 
 Key production settings:
 - `SECURE_COOKIES=true`
