@@ -18,7 +18,7 @@ export default function SitesSection() {
           isPending={create.isPending}
           onSubmit={(input) => create.mutateAsync(input)}
           onSaved={(site) => {
-            globalThis.location.href = `/sites/${site.id}/settings`;
+            globalThis.location.href = `/sites/${site.id}/settings?created=1`;
           }}
         />
       ) : (
