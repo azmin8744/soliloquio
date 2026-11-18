@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { useCreateSite, useSites } from "../services/sites/hooks.ts";
 import { SiteForm } from "./SiteForm.tsx";
+import { Button } from "./Button.tsx";
 
 /** Site list + create form (account settings). */
 export default function SitesSection() {
@@ -11,6 +12,22 @@ export default function SitesSection() {
   return (
     <div class="space-y-4">
       <h3 class="text-lg font-medium text-gray-900">Sites</h3>
+      {showForm ? (
+        <SiteForm
+          submitLabel="Create site"
+          isPending={create.isPending}
+          onSubmit={(input) => create.mutateAsync(input)}
+          onSaved={(site) => {
+            globalThis.location.href = `/sites/${site.id}/settings`;
+          }}
+        />
+      ) : (
+        <div class="flex justify-end">
+          <Button type="button" onClick={() => setShowForm(true)}>
+            New site
+          </Button>
+        </div>
+      )}
       {isLoading ? (
         <p class="text-sm text-gray-500">Loading sites...</p>
       ) : (
@@ -32,24 +49,6 @@ export default function SitesSection() {
             </li>
           ))}
         </ul>
-      )}
-      {showForm ? (
-        <SiteForm
-          submitLabel="Create site"
-          isPending={create.isPending}
-          onSubmit={(input) => create.mutateAsync(input)}
-          onSaved={(site) => {
-            globalThis.location.href = `/sites/${site.id}/settings`;
-          }}
-        />
-      ) : (
-        <button
-          type="button"
-          class="text-sm text-indigo-600 underline"
-          onClick={() => setShowForm(true)}
-        >
-          New site
-        </button>
       )}
     </div>
   );

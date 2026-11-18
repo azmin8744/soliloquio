@@ -116,9 +116,11 @@ export function SiteForm({
           {message.text}
         </p>
       )}
-      <Button type="submit" isLoading={isPending}>
-        {submitLabel}
-      </Button>
+      <div class="flex justify-end">
+        <Button type="submit" isLoading={isPending}>
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   );
 }
