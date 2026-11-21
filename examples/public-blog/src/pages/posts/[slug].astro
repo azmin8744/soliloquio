@@ -1,6 +1,7 @@
 ---
 import Base from "@/layouts/Base.astro";
 import PostNav from "@/components/PostNav.astro";
+import TagList from "@/components/TagList.astro";
 import { env } from "@/lib/env.ts";
 import { formatDate } from "@/lib/format.ts";
 import { getPost } from "@/lib/posts.ts";
@@ -32,6 +33,7 @@ const postUrl =
         content={post.first_published_at}
       />
     )}
+    {post.tags.map((t) => <meta property="article:tag" content={t.name} />)}
   </Fragment>
   <main class="max-w-2xl mx-auto px-4 py-12">
     <a href="/" class="text-sm text-gray-500 hover:text-gray-700">
@@ -50,6 +52,7 @@ const postUrl =
         {post.author.display_name && <span> · {post.author.display_name}</span>}
       </p>
       <h1 class="text-3xl font-bold mb-4">{post.title}</h1>
+      <TagList tags={post.tags} class="mb-6" />
       {/* trusted html: backend renders author markdown, unsanitized */}
       <div class="prose prose-gray max-w-none" set:html={post.content} />
     </article>

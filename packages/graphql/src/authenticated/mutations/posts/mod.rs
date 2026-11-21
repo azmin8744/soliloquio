@@ -28,6 +28,8 @@ struct AddPostInput {
     description: Option<String>,
     slug: Option<String>,
     cover_image: Option<String>,
+    /// Replaces post tags; omit to keep. Missing tags are created.
+    tag_names: Option<Vec<String>>,
 }
 
 #[derive(InputObject)]
@@ -39,6 +41,8 @@ struct UpdatePostInput {
     description: Option<String>,
     slug: Option<String>,
     cover_image: Option<String>,
+    /// Replaces post tags; omit to keep. Missing tags are created.
+    tag_names: Option<Vec<String>>,
 }
 
 impl From<AddPostInput> for PostInput {
@@ -50,6 +54,7 @@ impl From<AddPostInput> for PostInput {
             description: i.description,
             slug: i.slug,
             cover_image: i.cover_image,
+            tag_names: i.tag_names,
         }
     }
 }
@@ -63,6 +68,7 @@ impl From<UpdatePostInput> for PostInput {
             description: i.description,
             slug: i.slug,
             cover_image: i.cover_image,
+            tag_names: i.tag_names,
         }
     }
 }

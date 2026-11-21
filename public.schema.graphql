@@ -53,6 +53,7 @@ type PublicPost {
 	content: String!
 	prevPost: PublicPostSummary
 	nextPost: PublicPostSummary
+	tags: [PublicTag!]!
 	author: PublicAuthor!
 }
 
@@ -102,9 +103,32 @@ type PublicPostSummary {
 }
 
 type PublicQueryRoot {
-	posts(page: Int, first: Int, sortBy: PublicPostSortBy, sortDirection: SortDirection, search: String): PublicPostConnection!
+	posts(		page: Int,		first: Int,		sortBy: PublicPostSortBy,		sortDirection: SortDirection,		search: String,
+		"""
+		Tag slug; unknown slug yields no posts
+		"""
+		tag: String
+	): PublicPostConnection!
 	post(id: UUID, slug: String): PublicPost
 	author: PublicAuthor!
+	"""
+	Tag by slug; null unless it has >=1 published post (draft-only tags stay hidden)
+	"""
+	tag(slug: String!): PublicTag
+	"""
+	Tags with >=1 published post, name asc
+	"""
+	tags: [PublicTag!]!
+}
+
+type PublicTag {
+	id: UUID!
+	name: String!
+	slug: String!
+	"""
+	Published posts with this tag
+	"""
+	postCount: Int!
 }
 
 enum SortDirection {

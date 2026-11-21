@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getPost, mapPost, postHref, postLookupVars } from "@/lib/posts.ts";
+import {
+  byPostCount,
+  getPost,
+  getPosts,
+  getTag,
+  getTags,
+  mapPost,
+  postHref,
+  postLookupVars,
+  tagHref,
+} from "@/lib/posts.ts";
 import { resolveAssetUrl } from "@/lib/graphql.ts";
 import { parsePage } from "@/lib/format.ts";
 import { env } from "@/lib/env.ts";
@@ -30,6 +40,94 @@ describe("postHref", () => {
     expect(postHref({ id: UUID, slug: "a" })).toBe("/posts/a");
     expect(postHref({ id: UUID, slug: null })).toBe(`/posts/${UUID}`);
     expect(postHref({ id: UUID, slug: "" })).toBe(`/posts/${UUID}`);
+  });
+});
+
+describe("tagHref", () => {
+  test("encodes unicode slug", () => {
+    expect(tagHref("rust")).toBe("/tags/rust");
+    expect(tagHref("日本語")).toBe("/tags/%E6%97%A5%E6%9C%AC%E8%AA%9E");
+  });
+});
+
+describe("getPosts / getTags", () => {
+  test("passes tag var, maps post tags", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "slq_test");
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        data: {
+          posts: {
+            pageInfo: { hasNextPage: false, hasPreviousPage: false },
+            nodes: [
+              { id: UUID, title: "T", tags: [{ name: "Rust", slug: "rust" }] },
+            ],
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+
+    const conn = await getPosts({ page: 2, tag: "rust" });
+
+    const init = fetchFn.mock.calls[0][1]!;
+    expect(JSON.parse(init.body as string).variables).toEqual({
+      page: 2,
+      tag: "rust",
+    });
+    expect(conn.nodes[0].tags).toEqual([{ name: "Rust", slug: "rust" }]);
+  });
+
+  test("getTags maps postCount", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "slq_test");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          data: { tags: [{ name: "Rust", slug: "rust", postCount: 3 }] },
+        }),
+      ),
+    );
+    expect(await getTags()).toEqual([
+      { name: "Rust", slug: "rust", post_count: 3 },
+    ]);
+  });
+});
+
+describe("getTag", () => {
+  test("maps tag, null passthrough", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "slq_test");
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          data: { tag: { name: "Rust", slug: "rust", postCount: 2 } },
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ data: { tag: null } }));
+    vi.stubGlobal("fetch", fetchFn);
+
+    expect(await getTag("rust")).toEqual({
+      name: "Rust",
+      slug: "rust",
+      post_count: 2,
+    });
+    expect(
+      JSON.parse(fetchFn.mock.calls[0][1]!.body as string).variables,
+    ).toEqual({ slug: "rust" });
+    expect(await getTag("nope")).toBeNull();
+  });
+});
+
+describe("byPostCount", () => {
+  test("count desc, ties keep order, input untouched", () => {
+    const t = (name: string, post_count: number) => ({
+      name,
+      slug: name,
+      post_count,
+    });
+    const input = [t("a", 1), t("b", 3), t("c", 1), t("d", 3)];
+    expect(byPostCount(input).map((x) => x.name)).toEqual(["b", "d", "a", "c"]);
+    expect(input[0].name).toBe("a");
   });
 });
 
@@ -88,6 +186,7 @@ describe("mapPost", () => {
       created_at: "",
       updated_at: "",
       author: { id: "", display_name: "Ann", bio: null },
+      tags: [],
       prev_post: null,
       next_post: { id: "n", title: "N", slug: null, first_published_at: null },
     });

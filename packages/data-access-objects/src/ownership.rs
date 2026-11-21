@@ -1,4 +1,4 @@
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PrimaryKeyTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PrimaryKeyTrait, QueryFilter};
 use uuid::Uuid;
 
 pub trait OwnedEntity: EntityTrait {
@@ -6,8 +6,8 @@ pub trait OwnedEntity: EntityTrait {
     fn user_id_column() -> Self::UserIdColumn;
 }
 
-pub async fn verify_ownership<E>(
-    db: &DatabaseConnection,
+pub async fn verify_ownership<E, C: ConnectionTrait>(
+    db: &C,
     id: Uuid,
     user_id: Uuid,
 ) -> Result<Option<E::Model>, DbErr>

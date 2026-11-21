@@ -1,5 +1,6 @@
 use crate::utilities::markdown::{render_markdown_cached, MarkdownCache};
-use async_graphql::{Context, Object, SimpleObject};
+use crate::types::tag::Tag;
+use async_graphql::{Context, Object, Result, SimpleObject};
 use chrono::NaiveDateTime;
 use uuid::Uuid;
 
@@ -57,6 +58,12 @@ impl Post {
 
     async fn cover_image(&self) -> Option<&String> {
         self.cover_image.as_ref()
+    }
+
+    /// Name asc
+    async fn tags(&self, ctx: &Context<'_>) -> Result<Vec<Tag>> {
+        let tags = crate::loaders::tags_of(ctx, self.id).await?;
+        Ok(tags.into_iter().map(Tag::from).collect())
     }
 
     /// Returns the original markdown content for editing

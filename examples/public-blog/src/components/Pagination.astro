@@ -5,9 +5,12 @@ interface Props {
   pageInfo: PageInfo;
   currentPage: number;
   totalPages: number | null;
+  /** Page 1 URL; others get `?page=N`. */
+  basePath?: string;
 }
 
-const { pageInfo, currentPage, totalPages } = Astro.props;
+const { pageInfo, currentPage, totalPages, basePath = "/" } = Astro.props;
+const pageHref = (n: number) => (n === 1 ? basePath : `${basePath}?page=${n}`);
 const hasPrev = currentPage > 1;
 const hasNext = pageInfo.hasNextPage;
 const btn =
@@ -19,7 +22,7 @@ const btn =
     <div class="flex-1">
       {hasPrev && (
         <a
-          href={currentPage === 2 ? "/" : `/?page=${currentPage - 1}`}
+          href={pageHref(currentPage - 1)}
           class={btn}
         >
           ← Previous
@@ -35,7 +38,7 @@ const btn =
     </div>
     <div class="flex-1 flex justify-end">
       {hasNext && (
-        <a href={`/?page=${currentPage + 1}`} class={btn}>
+        <a href={pageHref(currentPage + 1)} class={btn}>
           Next →
         </a>
       )}

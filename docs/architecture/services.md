@@ -4,8 +4,8 @@
 The `packages/services` package holds business logic: posts, auth/tokens, API keys, verification tokens, email, asset storage and validation. Its modules are plain async functions that take a `&DatabaseConnection`.
 
 -   **Dependencies**: `services` → `repositories` → `data-access-objects` → `models`. `repositories` must not depend on `services`, because that would create a crate cycle.
--   **Persistence only via `repositories`**: Every module reads and writes through a repository (`UserRepository`, `PostRepository`, `AssetRepository`, `ApiKeyRepository`, `SiteRepository`, `RefreshTokenRepository`, `VerificationTokenRepository`). `graphql` (and `src/upload.rs`) call only `services`.
--   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `SiteModel`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
+-   **Persistence only via `repositories`**: Every module reads and writes through a repository (`UserRepository`, `PostRepository`, `AssetRepository`, `ApiKeyRepository`, `SiteRepository`, `TagRepository`, `RefreshTokenRepository`, `VerificationTokenRepository`). `graphql` (and `src/upload.rs`) call only `services`.
+-   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `SiteModel`, `TagModel`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
 -   **`sea_orm`** stays a dependency, for `DatabaseConnection`, `DbErr` and transactions.
 
 ## Module Structure
@@ -18,6 +18,14 @@ Modules exported from `lib.rs`:
     -   `update` and `delete` check ownership first and return `NotFound` if the post is missing.
     -   Errors are returned as `PostError { EmailNotVerified, NotFound, SiteNotFound, Validation, Db }`.
     -   Re-exports `PostSortBy`, `SortDirection` and `PaginatedPosts`.
+    -   `PostInput.tag_names`: `None` keeps tags, `Some` replaces them (via `tags::set_for_post`, after the post write; not in the same txn). Public reads take an optional `tag_id` filter.
+
+-   **`tags`**: Site-scoped tags, many-to-many with posts (`post_tags`).
+    -   `slugify`: lowercase, non-alphanumeric runs → `-`, Unicode kept. Slug unique per site; tags matched by slug, so `Rust` / `rust` are one tag.
+    -   `normalize_names`: trim, drop blanks, dedupe by slug; name ≤50 chars, ≤20 per post.
+    -   `list`, `create`, `rename` (also regenerates slug), `delete` check site ownership. Orphan tags are kept.
+    -   Public: `find_by_slug`, `list_published` (tags with ≥1 published post + count). Batch: `for_posts`, `published_counts` (used by DataLoaders).
+    -   Errors: `TagError { NotFound, SiteNotFound, Validation, Db }` (another user's tag → `NotFound`, not `SiteNotFound`); duplicates → `Validation("tag already exists")`.
 
 -   **`users`**: Wraps `UserRepository`; owns argon2 hashing/verification.
     -   `sign_up` (single-user-mode gate; creates the default site in the same txn), `authenticate` (sign-in credential check), `change_password`, `reset_password` (validates password before consuming the token), `verify_email`, `update` (email uniqueness → `EmailTaken`; returns `email_changed`).
@@ -32,7 +40,7 @@ Modules exported from `lib.rs`:
     -   `authenticator`: `get_user(db, token)` resolves the user from an access token.
     -   `claims`: The JWT claims struct.
 -   **`sites`**: A user owns many sites; posts and API keys belong to one site. Site holds the public persona (`site_title`, `display_name`, `bio`).
-    -   `list`, `get_owned` (missing or not owned → `NotFound`), `get`, `create`, `update` (full replace; blank optional fields → `None`), `ensure_default` (slug `default`; `users::sign_up` calls it in the signup txn).
+    -   `list`, `get_owned` (missing or not owned → `NotFound`), `get`, `get_many` (batch, for `SiteById` loader), `create`, `update` (full replace; blank optional fields → `None`), `ensure_default` (slug `default`; `users::sign_up` calls it in the signup txn).
     -   Validation: `name` 1-100, `slug` `[a-z0-9-]{1,64}` unique per user, `site_title` ≤200, `display_name` ≤100, `bio` ≤1000.
     -   Errors: `SiteError { NotFound, Validation, Db }`.
 -   **`api_keys`**: Defines `generate`, `create`, `validate`, `revoke` and `list`. Keys are stored as hashes. `create` / `list` check site ownership. `validate` returns the key's site (used by `/public` to scope every query).

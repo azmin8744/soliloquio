@@ -2,9 +2,11 @@
 
 pub use super::api_keys::Entity as ApiKeys;
 pub use super::assets::Entity as Assets;
+pub use super::post_tags::Entity as PostTags;
 pub use super::posts::Entity as Posts;
 pub use super::refresh_tokens::Entity as RefreshTokens;
 pub use super::sites::Entity as Sites;
 pub use super::spatial_ref_sys::Entity as SpatialRefSys;
+pub use super::tags::Entity as Tags;
 pub use super::users::Entity as Users;
 pub use super::verification_tokens::Entity as VerificationTokens;

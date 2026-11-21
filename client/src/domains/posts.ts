@@ -1,4 +1,5 @@
 import { NaiveDateTime, UUID } from "./common.ts";
+import { Tag } from "./tags.ts";
 
 export interface Post {
   id: UUID;
@@ -12,6 +13,7 @@ export interface Post {
   description?: string;
   slug?: string;
   coverImage?: string;
+  tags?: Tag[];
 }
 
 export interface DeletedPost {

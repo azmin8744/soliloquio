@@ -22,7 +22,8 @@ pub async fn setup_test_db() -> DatabaseConnection {
 
 pub fn create_test_schema(db: DatabaseConnection) -> TestSchema {
     let markdown_cache = MarkdownCache::new();
-    Schema::build(Queries::default(), Mutations::default(), EmptySubscription)
+    let builder = Schema::build(Queries::default(), Mutations::default(), EmptySubscription);
+    crate::loaders::register(builder, &db)
         .data(db)
         .data(markdown_cache)
         .data(SingleUserMode(false))
@@ -31,7 +32,8 @@ pub fn create_test_schema(db: DatabaseConnection) -> TestSchema {
 
 pub fn create_test_schema_single_user(db: DatabaseConnection) -> TestSchema {
     let markdown_cache = MarkdownCache::new();
-    Schema::build(Queries::default(), Mutations::default(), EmptySubscription)
+    let builder = Schema::build(Queries::default(), Mutations::default(), EmptySubscription);
+    crate::loaders::register(builder, &db)
         .data(db)
         .data(markdown_cache)
         .data(SingleUserMode(true))

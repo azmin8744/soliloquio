@@ -6,8 +6,8 @@ use sea_orm::*;
 use super::PostRepository;
 
 impl PostRepository {
-    pub async fn update_post(
-        db: &DatabaseConnection,
+    pub async fn update_post<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
         id: Uuid,
         title: String,

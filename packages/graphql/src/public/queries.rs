@@ -1,10 +1,11 @@
-use super::types::{PublicAuthor, PublicPost};
+use super::types::{PublicAuthor, PublicPost, PublicTag};
 use crate::types::sort::SortDirection;
 use async_graphql::connection::{Connection, Edge, EmptyFields};
 use async_graphql::{Context, Enum, Object, Result, SimpleObject};
 use sea_orm::*;
 use services::api_keys as api_key_service;
 use services::posts;
+use services::tags;
 use models::sites::Model as SiteModel;
 use sea_orm::entity::prelude::Uuid;
 
@@ -79,13 +80,28 @@ impl PublicQueryRoot {
         sort_by: Option<PublicPostSortBy>,
         sort_direction: Option<SortDirection>,
         search: Option<String>,
+        #[graphql(desc = "Tag slug; unknown slug yields no posts")] tag: Option<String>,
     ) -> Result<Connection<String, PublicPost, PostConnectionExtra, EmptyFields>> {
         let site_id = require_site(ctx).await?.id;
         let db = ctx.data::<DatabaseConnection>().unwrap();
 
+        let tag_id = match tag.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            None => None,
+            Some(slug) => match tags::find_by_slug(db, site_id, slug)
+                .await
+                .map_err(|e| async_graphql::Error::new(e.to_string()))?
+            {
+                Some(t) => Some(t.id),
+                None => {
+                    let extra = PostConnectionExtra { page_number: Some(1), total_pages: Some(1) };
+                    return Ok(Connection::with_additional_fields(false, false, extra));
+                }
+            },
+        };
+
         let search = search.as_deref().map(str::trim).filter(|s| !s.is_empty());
         if let Some(q) = search {
-            let found = posts::search_published(db, site_id, q)
+            let found = posts::search_published(db, site_id, q, tag_id)
                 .await
                 .map_err(|e| async_graphql::Error::new(e.to_string()))?;
             let mut conn = Connection::with_additional_fields(false, false, PostConnectionExtra::default());
@@ -101,6 +117,7 @@ impl PublicQueryRoot {
         let result = posts::list_published(
             db,
             site_id,
+            tag_id,
             page,
             first,
             sort_by.into(),
@@ -143,6 +160,38 @@ impl PublicQueryRoot {
 
     async fn author(&self, ctx: &Context<'_>) -> Result<PublicAuthor> {
         Ok(PublicAuthor::from(require_site(ctx).await?))
+    }
+
+    /// Tag by slug; null unless it has >=1 published post (draft-only tags stay hidden)
+    async fn tag(&self, ctx: &Context<'_>, slug: String) -> Result<Option<PublicTag>> {
+        let site_id = require_site(ctx).await?.id;
+        let db = ctx.data::<DatabaseConnection>().unwrap();
+        let Some(tag) = tags::find_by_slug(db, site_id, slug.trim())
+            .await
+            .map_err(|e| async_graphql::Error::new(e.to_string()))?
+        else {
+            return Ok(None);
+        };
+        let count = crate::loaders::published_count(ctx, tag.id).await?;
+        Ok((count > 0).then(|| PublicTag { post_count: Some(count), ..PublicTag::from(tag) }))
+    }
+
+    /// Tags with >=1 published post, name asc
+    async fn tags(&self, ctx: &Context<'_>) -> Result<Vec<PublicTag>> {
+        let site_id = require_site(ctx).await?.id;
+        let db = ctx.data::<DatabaseConnection>().unwrap();
+        let list = tags::list_published(db, site_id)
+            .await
+            .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        Ok(list
+            .into_iter()
+            .map(|t| PublicTag {
+                id: t.id,
+                name: t.name,
+                slug: t.slug,
+                post_count: Some(t.post_count),
+            })
+            .collect())
     }
 }
 
@@ -251,6 +300,69 @@ mod tests {
         assert!(run(format!(r#"{{ post(id: "{}") {{ id }} }}"#, b_about.id)).await["post"].is_null());
         let data = run(r#"{ posts(search: "only") { edges { node { id } } } }"#.into()).await;
         assert!(data["posts"]["edges"].as_array().unwrap().is_empty());
+
+        cleanup_test_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn test_tag_filter_and_tag_list() {
+        use services::tags as tag_service;
+        let db = setup_test_db().await;
+        let schema = build_public_schema(db.clone(), MarkdownCache::new());
+        let email = generate_unique_email("public_tags");
+        let user = create_test_user_with_password(&db, &email, &valid_password()).await;
+        let a = sites::create(&db, user.id, site_input("a", "A")).await.unwrap();
+        let b = sites::create(&db, user.id, site_input("b", "B")).await.unwrap();
+        let pair = |n: &str| (n.to_string(), tag_service::slugify(n));
+
+        let p1 = publish(&db, user.id, a.id, "one", "one").await;
+        let p2 = publish(&db, user.id, a.id, "two", "two").await;
+        let draft = publish(&db, user.id, a.id, "draft", "draft").await;
+        posts::ActiveModel { id: Set(draft.id), is_published: Set(false), ..Default::default() }
+            .update(&db)
+            .await
+            .unwrap();
+        let other = publish(&db, user.id, b.id, "other", "other").await;
+        tag_service::set_for_post(&db, a.id, p1.id, vec![pair("Rust"), pair("Web")]).await.unwrap();
+        tag_service::set_for_post(&db, a.id, p2.id, vec![pair("Rust")]).await.unwrap();
+        tag_service::set_for_post(&db, a.id, draft.id, vec![pair("Secret")]).await.unwrap();
+        tag_service::set_for_post(&db, b.id, other.id, vec![pair("Web")]).await.unwrap();
+        let key_a = key_for(&db, user.id, a.id).await;
+        let run = |q: &str| {
+            let schema = schema.clone();
+            let req = Request::new(q).data(PublicApiKey(key_a.clone()));
+            async move {
+                let res = schema.execute(req).await;
+                assert!(res.errors.is_empty(), "{:?}", res.errors);
+                res.data.into_json().unwrap()
+            }
+        };
+
+        let data = run(r#"{ tags { slug postCount } }"#).await;
+        assert_eq!(data["tags"], serde_json::json!([{"slug": "rust", "postCount": 2}, {"slug": "web", "postCount": 1}]));
+
+        let data = run(r#"{ posts(tag: "web") { totalPages edges { node { id tags { slug postCount } } } } }"#).await;
+        let edges = data["posts"]["edges"].as_array().unwrap();
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0]["node"]["id"], p1.id.to_string());
+        assert_eq!(edges[0]["node"]["tags"], serde_json::json!([{"slug": "rust", "postCount": 2}, {"slug": "web", "postCount": 1}]));
+        assert_eq!(data["posts"]["totalPages"], 1);
+
+        let data = run(r#"{ web: tag(slug: "web") { name postCount } secret: tag(slug: "secret") { name } nope: tag(slug: "nope") { name } }"#).await;
+        assert_eq!(data["web"], serde_json::json!({"name": "Web", "postCount": 1}));
+        assert!(data["secret"].is_null());
+        assert!(data["nope"].is_null());
+
+        // batched: one tags query + one count query + one sites query for all nodes
+        let data = run(r#"{ posts(sortBy: TITLE, sortDirection: ASC) { nodes { title author { displayName } tags { slug postCount } } } }"#).await;
+        let nodes = data["posts"]["nodes"].as_array().unwrap();
+        assert!(nodes.iter().all(|n| n["author"]["displayName"] == "A"));
+        assert_eq!(nodes[0]["tags"], serde_json::json!([{"slug": "rust", "postCount": 2}, {"slug": "web", "postCount": 1}]));
+        assert_eq!(nodes[1]["tags"], serde_json::json!([{"slug": "rust", "postCount": 2}]));
+
+        for q in [r#"{ posts(tag: "secret") { edges { node { id } } } }"#, r#"{ posts(tag: "nope") { edges { node { id } } } }"#] {
+            assert!(run(q).await["posts"]["edges"].as_array().unwrap().is_empty());
+        }
 
         cleanup_test_user_by_email(&db, &email).await;
     }

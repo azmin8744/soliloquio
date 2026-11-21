@@ -10,12 +10,12 @@ Resolvers call `services` only, then map the results to GraphQL types.
 
 ## Module Structure
 -   **`authenticated`**: The main schema roots. Each root is a `MergedObject` combining per-domain objects.
-    -   `queries`: `users` (`me`, `apiKeys(siteId)`), `posts` (`posts(siteId)`, `post(id)`), `assets`, `sites` (`sites`, `site(id)`).
-    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys per site), `posts` (`addPost` takes `siteId`), `assets`, `sites` (`createSite`, `updateSite`). Each mutation file defines its own `InputObject` and `From` conversion into the service input.
+    -   `queries`: `users` (`me`, `apiKeys(siteId)`), `posts` (`posts(siteId)`, `post(id)`), `assets`, `sites` (`sites`, `site(id)`), `tags` (`tags(siteId)`). `Post.tags` lists a post's tags.
+    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys per site), `posts` (`addPost` takes `siteId`), `assets`, `sites` (`createSite`, `updateSite`), `tags` (`createTag`, `renameTag`, `deleteTag`). `addPost` / `updatePost` accept `tagNames` (omit = keep; missing tags created). Each mutation file defines its own `InputObject` and `From` conversion into the service input.
     -   `subscriptions`: `Subscriptions` plus `on_connection_init`, which handles the WebSocket token handshake.
 -   **`public`**: The public schema.
-    -   `queries`: `posts`, `post`, `author`, all scoped to the API key's site (no site argument). `author` is the site persona (`id` = site id).
-    -   `types`: Public-facing types (`PublicPost`, `PublicAuthor`).
+    -   `queries`: `posts` (`tag` slug filter), `post`, `author`, `tag(slug)`, `tags` (tags with published posts + `postCount`), all scoped to the API key's site (no site argument). `author` is the site persona (`id` = site id).
+    -   `types`: Public-facing types (`PublicPost`, `PublicAuthor`, `PublicTag`). `PublicPost.tags`, `PublicPost.author`, `PublicTag.postCount` and `Post.tags` go through DataLoaders (`loaders.rs`). `tag(slug)` returns null for unknown or draft-only tags..
     -   `rate_limiter`: A sliding-window complexity budget per API key.
     -   `build_public_schema`: Reads `PUBLIC_MAX_COMPLEXITY`, `PUBLIC_MAX_DEPTH`, `PUBLIC_COMPLEXITY_BUDGET` and `PUBLIC_COMPLEXITY_WINDOW_SECS`.
 -   **`types`**: GraphQL object types for the main schema (`post`, `user`, `site`, `asset`, `api_key`, `authorized_user`, `sort`), kept separate from resolver logic.
@@ -43,3 +43,6 @@ Resolvers call `services` only, then map the results to GraphQL types.
 -   **Dependency injection**: Shared state lives in schema `Context` data, so there are no globals:
     -   `DatabaseConnection`, `MarkdownCache`, `EmailService`, `SingleUserMode` and `Arc<StorageDriver>` are set at build time.
     -   `Token` and `PublicApiKey` are set per request.
+
+## DataLoaders
+`loaders.rs` defines batch loaders (`TagsByPost`, `PublishedCountByTag`, `SiteById`) registered on both schemas via `loaders::register`. They are uncached (batching only), so one instance is shared across requests without stale data. Resolvers use the helpers `loaders::tags_of`, `published_count`, `site` instead of calling services per item. `prevPost` / `nextPost` are still per item (detail page only).

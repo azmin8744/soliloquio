@@ -6,8 +6,9 @@ use sea_orm::*;
 use super::PostRepository;
 
 impl PostRepository {
-    pub async fn create_post(
-        db: &DatabaseConnection,
+    /// Slug taken -> retries `slug-2`.. without raising, so usable inside a txn.
+    pub async fn create_post<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
         site_id: Uuid,
         title: String,
@@ -64,18 +65,11 @@ impl PostRepository {
                         ..Default::default()
                     };
 
-                    match PostDao::insert(db, model).await {
-                        Ok(post) => return Ok(post),
-                        Err(e) => {
-                            let msg = e.to_string();
-                            if msg.contains("23505")
-                                || msg.contains("duplicate key")
-                                || msg.contains("unique constraint")
-                            {
-                                continue;
-                            }
-                            return Err(format!("Database error: {}", e));
-                        }
+                    if let Some(post) = PostDao::insert_unless_slug_taken(db, model)
+                        .await
+                        .map_err(|e| format!("Database error: {}", e))?
+                    {
+                        return Ok(post);
                     }
                 }
                 Err("Could not generate unique slug after 10 attempts".to_string())
@@ -217,6 +211,50 @@ mod tests {
 
         assert_eq!(p1.slug.as_deref(), Some("about"));
         assert_eq!(p2.slug.as_deref(), Some("about"));
+
+        cleanup_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn test_duplicate_slug_retry_inside_txn() {
+        use sea_orm::TransactionTrait;
+        let db = setup_test_db().await;
+        let (user, email) = create_test_user(&db, "repo_slug_txn").await;
+        let site = default_site_id(&db, user.id).await;
+
+        let txn = db.begin().await.unwrap();
+        let p1 = PostRepository::create_post(
+            &txn, user.id, site, "P1".into(), "".into(), false, None, Some("dup".into()), None,
+        ).await.unwrap();
+        let p2 = PostRepository::create_post(
+            &txn, user.id, site, "P2".into(), "".into(), false, None, Some("dup".into()), None,
+        ).await.unwrap();
+        txn.commit().await.unwrap(); // txn not aborted by the conflict
+
+        assert_eq!(p1.slug.as_deref(), Some("dup"));
+        assert_eq!(p2.slug.as_deref(), Some("dup-2"));
+
+        cleanup_user_by_email(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn test_tag_failure_rolls_back_post() {
+        use crate::TagRepository;
+        use sea_orm::TransactionTrait;
+        let db = setup_test_db().await;
+        let (user, email) = create_test_user(&db, "repo_txn_rb").await;
+        let site = default_site_id(&db, user.id).await;
+
+        let txn = db.begin().await.unwrap();
+        let post = PostRepository::create_post(
+            &txn, user.id, site, "P".into(), "".into(), false, None, None, None,
+        ).await.unwrap();
+        // unknown site -> FK violation on tags.site_id
+        let res = TagRepository::set_post_tags(&txn, uuid::Uuid::new_v4(), post.id, vec![("x".into(), "x".into())]).await;
+        assert!(res.is_err());
+        drop(txn); // rollback
+
+        assert!(PostRepository::get_post(&db, user.id, post.id).await.unwrap().is_none());
 
         cleanup_user_by_email(&db, &email).await;
     }

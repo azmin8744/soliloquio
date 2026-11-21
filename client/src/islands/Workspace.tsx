@@ -12,6 +12,7 @@ import {
   activePost,
   activePostId,
   editorBuffer,
+  emptyBuffer,
   isDirty,
   isMetaPaneOpen,
   isPreviewToggled,
@@ -27,6 +28,7 @@ import {
 } from "../utils/workspace_signals.ts";
 import type { EditorBuffer, MetaPaneTab } from "../utils/workspace_signals.ts";
 import { useAutoSave } from "../utils/use_auto_save.ts";
+import { reconcileTags } from "../utils/tags.ts";
 import { recoveryKey, setLastSite } from "../utils/site_storage.ts";
 import { PostTabs } from "../components/PostTabs.tsx";
 import { EditorPane } from "../components/EditorPane.tsx";
@@ -83,16 +85,9 @@ function WorkspaceInner({ siteId }: WorkspaceProps) {
       const { postId, buffer } = JSON.parse(raw);
       if (postId && buffer) {
         activePostId.value = postId;
-        editorBuffer.value = buffer;
+        editorBuffer.value = { ...emptyBuffer(), ...buffer };
         // Mark dirty so user can save
-        lastSavedBuffer.value = {
-          title: "",
-          markdownContent: "",
-          isPublished: false,
-          description: "",
-          slug: "",
-          coverImage: "",
-        };
+        lastSavedBuffer.value = emptyBuffer();
       }
       localStorage.removeItem(recovery);
     } catch {
@@ -124,8 +119,22 @@ function WorkspaceInner({ siteId }: WorkspaceProps) {
         description: buf.description || undefined,
         slug: buf.slug || undefined,
         coverImage: buf.coverImage || undefined,
+        tagNames: buf.tagNames,
       });
-      if ("id" in data) markBufferClean();
+      if ("id" in data) {
+        const saved = ("tags" in data ? (data.tags ?? []) : []).map(
+          (t) => t.name,
+        );
+        editorBuffer.value = {
+          ...editorBuffer.value,
+          tagNames: reconcileTags(
+            editorBuffer.value.tagNames,
+            buf.tagNames,
+            saved,
+          ),
+        };
+        markBufferClean();
+      }
     } catch {
       // error state visible via updatePost.isError
     }
@@ -183,22 +192,8 @@ function WorkspaceInner({ siteId }: WorkspaceProps) {
       {
         onSuccess: () => {
           activePostId.value = null;
-          editorBuffer.value = {
-            title: "",
-            markdownContent: "",
-            isPublished: false,
-            description: "",
-            slug: "",
-            coverImage: "",
-          };
-          lastSavedBuffer.value = {
-            title: "",
-            markdownContent: "",
-            isPublished: false,
-            description: "",
-            slug: "",
-            coverImage: "",
-          };
+          editorBuffer.value = emptyBuffer();
+          lastSavedBuffer.value = emptyBuffer();
           setMobileView("list");
         },
       },
@@ -280,6 +275,7 @@ function WorkspaceInner({ siteId }: WorkspaceProps) {
         />
         {(isMetaPaneOpen.value || mobileView === "meta") && (
           <MetadataPane
+            siteId={siteId}
             activeTab={metaPaneTab.value}
             buffer={editorBuffer.value}
             onBufferChange={handleBufferChange}

@@ -13,6 +13,7 @@ import {
   UpdatePostInput,
 } from "./types.ts";
 import { postKeys } from "./keys.ts";
+import { tagKeys } from "../tags/keys.ts";
 import { UUID } from "../../domains/common.ts";
 
 export function usePosts(siteId: UUID, sort?: PostSortParams, search?: string) {
@@ -62,6 +63,7 @@ export function useUpdatePost() {
       if ("id" in data) {
         queryClient.invalidateQueries({ queryKey: postKeys.detail(data.id) });
         queryClient.invalidateQueries({ queryKey: postKeys.lists() });
+        queryClient.invalidateQueries({ queryKey: tagKeys.all });
       }
     },
   });

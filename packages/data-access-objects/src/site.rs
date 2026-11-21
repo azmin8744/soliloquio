@@ -25,12 +25,16 @@ impl SiteDao {
         Entity::find_by_id(id).one(db).await
     }
 
+    pub async fn find_by_ids(db: &DatabaseConnection, ids: Vec<Uuid>) -> Result<Vec<Model>, DbErr> {
+        Entity::find().filter(Column::Id.is_in(ids)).all(db).await
+    }
+
     pub async fn find_by_id_for_user(
         db: &DatabaseConnection,
         id: Uuid,
         user_id: Uuid,
     ) -> Result<Option<Model>, DbErr> {
-        verify_ownership::<Entity>(db, id, user_id).await
+        verify_ownership::<Entity, _>(db, id, user_id).await
     }
 
     pub async fn find_by_user_slug<C: ConnectionTrait>(

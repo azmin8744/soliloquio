@@ -4,10 +4,12 @@ pub mod prelude;
 
 pub mod api_keys;
 pub mod assets;
+pub mod post_tags;
 pub mod posts;
 pub mod refresh_tokens;
 pub mod sea_orm_active_enums;
 pub mod sites;
 pub mod spatial_ref_sys;
+pub mod tags;
 pub mod users;
 pub mod verification_tokens;

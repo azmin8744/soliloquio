@@ -57,6 +57,7 @@ Read at **runtime** via `process.env` on each request, never at build time.
 | --------------- | ----------------------------------------- |
 | `/?page=N`      | post list, paginated                      |
 | `/posts/[slug]` | post by slug; a UUID param looks up by id |
+| `/tags/[slug]`  | posts with tag, paginated (`?page=N`)     |
 | anything else   | 404 page (real 404 status)                |
 
 Posts without a slug link to `/posts/<id>`.
@@ -64,6 +65,8 @@ Posts without a slug link to `/posts/<id>`.
 ## Customization
 
 - List item: `src/components/PostCard.astro`
+- Tag chips: `src/components/TagList.astro` (index shows tags by post count,
+  top 15 then a toggle; tags without published posts 404)
 - Post page: `src/pages/posts/[slug].astro`. Content renders inside
   `<div class="prose">`; tweak via Tailwind Typography in
   `tailwind.config.ts`

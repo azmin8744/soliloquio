@@ -166,10 +166,9 @@ async fn main() -> std::io::Result<()> {
             .eq_ignore_ascii_case("true"),
     );
 
-    let schema = Schema::build(
-        QueryRoot::default(),
-        MutationRoot::default(),
-        SubscriptionRoot,
+    let schema = graphql::loaders::register(
+        Schema::build(QueryRoot::default(), MutationRoot::default(), SubscriptionRoot),
+        &db,
     )
     .data(db.clone())
     .data(markdown_cache.clone())

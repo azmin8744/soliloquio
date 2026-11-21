@@ -33,7 +33,8 @@ pub fn build_public_schema(db: DatabaseConnection, markdown_cache: MarkdownCache
 
     let limiter = Arc::new(SlidingBudget::new(window_secs, budget));
 
-    Schema::build(PublicQueryRoot::default(), EmptyMutation, EmptySubscription)
+    let builder = Schema::build(PublicQueryRoot::default(), EmptyMutation, EmptySubscription);
+    crate::loaders::register(builder, &db)
         .data(db)
         .data(markdown_cache)
         .limit_complexity(max_complexity)

@@ -11,6 +11,15 @@ export interface PrevNextPost {
   first_published_at: string | null;
 }
 
+export interface PublicTag {
+  name: string;
+  slug: string;
+}
+
+export interface TagWithCount extends PublicTag {
+  post_count: number;
+}
+
 export interface PublicPost {
   id: string;
   title: string;
@@ -22,6 +31,7 @@ export interface PublicPost {
   created_at: string;
   updated_at: string;
   author: PublicAuthor;
+  tags: PublicTag[];
   prev_post: PrevNextPost | null;
   next_post: PrevNextPost | null;
 }

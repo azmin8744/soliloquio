@@ -9,6 +9,19 @@ export interface EditorBuffer {
   description: string;
   slug: string;
   coverImage: string;
+  tagNames: string[];
+}
+
+export function emptyBuffer(): EditorBuffer {
+  return {
+    title: "",
+    markdownContent: "",
+    isPublished: false,
+    description: "",
+    slug: "",
+    coverImage: "",
+    tagNames: [],
+  };
 }
 
 const SORT_STORAGE_KEY = "soliloquio_sort";
@@ -48,24 +61,10 @@ export function setSearch(q: string) {
 export const postsSignal = signal<Post[]>([]);
 export const activePostId = signal<string | null>(null);
 export const isPreviewToggled = signal(false);
-export const editorBuffer = signal<EditorBuffer>({
-  title: "",
-  markdownContent: "",
-  isPublished: false,
-  description: "",
-  slug: "",
-  coverImage: "",
-});
+export const editorBuffer = signal<EditorBuffer>(emptyBuffer());
 
 // Snapshot of buffer at load time, used to detect changes
-export const lastSavedBuffer = signal<EditorBuffer>({
-  title: "",
-  markdownContent: "",
-  isPublished: false,
-  description: "",
-  slug: "",
-  coverImage: "",
-});
+export const lastSavedBuffer = signal<EditorBuffer>(emptyBuffer());
 
 export type MetaPaneTab = "meta" | "images";
 export const isMetaPaneOpen = signal(false);
@@ -87,7 +86,8 @@ export const isDirty = computed(() => {
     saved.isPublished !== current.isPublished ||
     saved.description !== current.description ||
     saved.slug !== current.slug ||
-    saved.coverImage !== current.coverImage
+    saved.coverImage !== current.coverImage ||
+    saved.tagNames.join("\n") !== current.tagNames.join("\n")
   );
 });
 
@@ -100,6 +100,7 @@ export function loadPostIntoBuffer(post: Post) {
     description: post.description ?? "",
     slug: post.slug ?? "",
     coverImage: post.coverImage ?? "",
+    tagNames: (post.tags ?? []).map((t) => t.name),
   };
   editorBuffer.value = buf;
   lastSavedBuffer.value = { ...buf };
