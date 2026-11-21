@@ -1,0 +1,43 @@
+---
+import TagChip from "@/components/TagChip.astro";
+import type { PublicTag, TagWithCount } from "@/lib/types.ts";
+
+interface Props {
+  tags: (PublicTag | TagWithCount)[];
+  /** Show first N; rest behind a <details> toggle (no JS). */
+  limit?: number;
+  class?: string;
+}
+
+const { tags, limit = Infinity, class: extra } = Astro.props;
+const shown = tags.slice(0, limit);
+const hidden = tags.slice(limit);
+const ul = "flex flex-wrap gap-2";
+---
+
+{tags.length > 0 && (
+  <div class={extra}>
+    <ul class={ul}>
+      {shown.map((tag) => (
+        <li>
+          <TagChip tag={tag} />
+        </li>
+      ))}
+    </ul>
+    {hidden.length > 0 && (
+      <details class="group mt-2">
+        <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden text-xs text-blue-600 hover:underline">
+          <span class="group-open:hidden">+{hidden.length} more</span>
+          <span class="hidden group-open:inline">Show less</span>
+        </summary>
+        <ul class:list={[ul, "mt-2"]}>
+          {hidden.map((tag) => (
+            <li>
+              <TagChip tag={tag} />
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
+  </div>
+)}

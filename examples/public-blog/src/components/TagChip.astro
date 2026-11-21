@@ -1,0 +1,18 @@
+---
+import { tagHref } from "@/lib/posts.ts";
+import type { PublicTag, TagWithCount } from "@/lib/types.ts";
+
+interface Props {
+  tag: PublicTag | TagWithCount;
+}
+
+const { tag } = Astro.props;
+---
+
+<a
+  href={tagHref(tag.slug)}
+  class="inline-block px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-700 hover:bg-blue-50 hover:text-blue-700"
+>
+  #{tag.name}
+  {"post_count" in tag && <span class="text-gray-400"> {tag.post_count}</span>}
+</a>
