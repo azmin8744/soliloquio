@@ -3,6 +3,7 @@ pub mod assets;
 pub mod authentication;
 pub mod posts;
 pub mod sites;
+pub mod tags;
 pub mod users;
 pub mod validation;
 pub mod email;

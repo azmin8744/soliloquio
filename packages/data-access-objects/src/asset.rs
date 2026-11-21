@@ -50,7 +50,7 @@ impl AssetDao {
         id: Uuid,
         user_id: Uuid,
     ) -> Result<Option<Model>, DbErr> {
-        verify_ownership::<Entity>(db, id, user_id).await
+        verify_ownership::<Entity, _>(db, id, user_id).await
     }
 
     /// Returns rows affected.

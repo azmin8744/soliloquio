@@ -103,6 +103,10 @@ pub async fn get_owned(
         .ok_or(SiteError::NotFound)
 }
 
+pub async fn get_many(db: &DatabaseConnection, ids: &[Uuid]) -> Result<Vec<SiteModel>, SiteError> {
+    SiteRepository::find_by_ids(db, ids.to_vec()).await.map_err(db_err)
+}
+
 pub async fn get(db: &DatabaseConnection, id: Uuid) -> Result<Option<SiteModel>, SiteError> {
     SiteRepository::find_by_id(db, id).await.map_err(db_err)
 }

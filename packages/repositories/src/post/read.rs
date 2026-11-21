@@ -76,8 +76,9 @@ impl PostRepository {
         db: &DatabaseConnection,
         site_id: Uuid,
         q: &str,
+        tag_id: Option<Uuid>,
     ) -> Result<Vec<Model>, String> {
-        PostDao::search_bm25_published(db, site_id, q)
+        PostDao::search_bm25_published(db, site_id, q, tag_id)
             .await
             .map_err(|e| format!("Database error: {}", e))
     }
@@ -85,6 +86,7 @@ impl PostRepository {
     pub async fn get_published_posts(
         db: &DatabaseConnection,
         site_id: Uuid,
+        tag_id: Option<Uuid>,
         page: Option<i32>,
         first: Option<i32>,
         sort_by: PostSortBy,
@@ -100,10 +102,10 @@ impl PostRepository {
             SortDirection::Asc => Order::Asc,
         };
 
-        let rows = PostDao::find_paginated_published(db, site_id, col, order, (limit + 1) as u64, offset as u64)
+        let rows = PostDao::find_paginated_published(db, site_id, tag_id, col, order, (limit + 1) as u64, offset as u64)
             .await
             .map_err(|e| format!("Database error: {}", e))?;
-        let total = PostDao::count_published(db, site_id)
+        let total = PostDao::count_published(db, site_id, tag_id)
             .await
             .map_err(|e| format!("Database error: {}", e))?;
 
@@ -181,7 +183,7 @@ mod tests {
         let published = create_test_post(&db, user.id, "zebra published", "zebra", true).await;
 
         let all = PostRepository::search_posts(&db, default_site_id(&db, user.id).await, "zebra").await.unwrap();
-        let found = PostRepository::search_published_posts(&db, default_site_id(&db, user.id).await, "zebra").await.unwrap();
+        let found = PostRepository::search_published_posts(&db, default_site_id(&db, user.id).await, "zebra", None).await.unwrap();
 
         assert_eq!(all.len(), 50);
         assert_eq!(found.len(), 1);
@@ -561,8 +563,8 @@ mod tests {
         let listed = PostRepository::get_posts(
             &db, b, None, None, PostSortBy::CreatedAt, SortDirection::Desc,
         ).await.unwrap();
-        let found_b = PostRepository::search_published_posts(&db, b, "walrus").await.unwrap();
-        let found_a = PostRepository::search_published_posts(&db, a_post.site_id, "walrus").await.unwrap();
+        let found_b = PostRepository::search_published_posts(&db, b, "walrus", None).await.unwrap();
+        let found_a = PostRepository::search_published_posts(&db, a_post.site_id, "walrus", None).await.unwrap();
         let pub_b = PostRepository::get_published_post(&db, b, a_post.id).await.unwrap();
 
         assert!(listed.posts.is_empty());

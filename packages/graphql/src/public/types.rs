@@ -1,3 +1,4 @@
+use crate::loaders;
 use crate::utilities::markdown::{render_markdown_cached, MarkdownCache};
 use async_graphql::{Context, Object, Result, SimpleObject};
 use chrono::NaiveDateTime;
@@ -67,12 +68,16 @@ impl PublicPost {
         }))
     }
 
+    #[graphql(complexity = 2)]
+    async fn tags(&self, ctx: &Context<'_>) -> Result<Vec<PublicTag>> {
+        let list = loaders::tags_of(ctx, self.id).await?;
+        Ok(list.into_iter().map(PublicTag::from).collect())
+    }
+
     #[graphql(complexity = 3)]
     async fn author(&self, ctx: &Context<'_>) -> Result<PublicAuthor> {
-        let db = ctx.data::<DatabaseConnection>().unwrap();
-        let site = services::sites::get(db, self.site_id)
-            .await
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?
+        let site = loaders::site(ctx, self.site_id)
+            .await?
             .ok_or_else(|| async_graphql::Error::new("Author not found"))?;
         Ok(site.into())
     }
@@ -97,5 +102,35 @@ pub struct PublicAuthor {
 impl From<models::sites::Model> for PublicAuthor {
     fn from(s: models::sites::Model) -> Self {
         PublicAuthor { id: s.id, display_name: s.display_name, bio: s.bio }
+    }
+}
+
+pub struct PublicTag {
+    pub id: Uuid,
+    pub name: String,
+    pub slug: String,
+    /// Precomputed by `tags` query; else batched via loader.
+    pub post_count: Option<i64>,
+}
+
+impl From<models::tags::Model> for PublicTag {
+    fn from(t: models::tags::Model) -> Self {
+        PublicTag { id: t.id, name: t.name, slug: t.slug, post_count: None }
+    }
+}
+
+#[Object]
+impl PublicTag {
+    async fn id(&self) -> Uuid { self.id }
+    async fn name(&self) -> &str { &self.name }
+    async fn slug(&self) -> &str { &self.slug }
+
+    /// Published posts with this tag
+    #[graphql(complexity = 2)]
+    async fn post_count(&self, ctx: &Context<'_>) -> Result<i64> {
+        if let Some(n) = self.post_count {
+            return Ok(n);
+        }
+        loaders::published_count(ctx, self.id).await
     }
 }

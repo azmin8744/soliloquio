@@ -7,7 +7,7 @@ edition = "2024"
 
 [dependencies]
 actix-web = "4"
-async-graphql = { version = "7.2.1", features = [ "uuid", "chrono", "chrono-tz" ] }
+async-graphql = { version = "7.2.1", features = [ "uuid", "chrono", "chrono-tz", "dataloader" ] }
 chrono = { version = "0.4.44", features = ["serde"] }
 sea-orm = { version = "^1.0.0", features = [ "sqlx-postgres", "runtime-async-std-native-tls", "macros" ] }
 uuid = { version = "1.9.1", features = [ "v4", "fast-rng", "macro-diagnostics" ]}
@@ -20,6 +20,7 @@ base64 = { version = "^0.22.1" }
 pulldown-cmark = "0.13"
 dashmap = "6.1"
 tracing = "0.1"
+tokio = { version = "1", features = ["rt"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

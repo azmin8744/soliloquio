@@ -60,6 +60,10 @@ impl SiteRepository {
         SiteDao::find_by_id(db, id).await
     }
 
+    pub async fn find_by_ids(db: &DatabaseConnection, ids: Vec<Uuid>) -> Result<Vec<Model>, DbErr> {
+        SiteDao::find_by_ids(db, ids).await
+    }
+
     pub async fn get_owned(
         db: &DatabaseConnection,
         user_id: Uuid,

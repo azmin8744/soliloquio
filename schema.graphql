@@ -6,6 +6,10 @@ input AddPostInput {
 	description: String
 	slug: String
 	coverImage: String
+	"""
+	Replaces post tags; omit to keep. Missing tags are created.
+	"""
+	tagNames: [String!]
 }
 
 type ApiKeyInfo {
@@ -97,6 +101,11 @@ input CreateSiteInput {
 	bio: String
 }
 
+input CreateTagInput {
+	siteId: UUID!
+	name: String!
+}
+
 type DbError {
 	message: String!
 }
@@ -105,11 +114,19 @@ input DeletePostInput {
 	id: UUID!
 }
 
+input DeleteTagInput {
+	id: UUID!
+}
+
 type DeletedAsset {
 	id: UUID!
 }
 
 type DeletedPost {
+	id: UUID!
+}
+
+type DeletedTag {
 	id: UUID!
 }
 
@@ -139,6 +156,15 @@ type Mutations {
 	deleteAsset(id: UUID!): AssetMutationResult!
 	createSite(input: CreateSiteInput!): SiteMutationResult!
 	updateSite(input: UpdateSiteInput!): SiteMutationResult!
+	createTag(input: CreateTagInput!): TagMutationResult!
+	"""
+	Also regenerates slug
+	"""
+	renameTag(input: RenameTagInput!): TagMutationResult!
+	"""
+	Detaches from all posts
+	"""
+	deleteTag(input: DeleteTagInput!): TagMutationResult!
 }
 
 """
@@ -195,6 +221,10 @@ type Post {
 	description: String
 	slug: String
 	coverImage: String
+	"""
+	Name asc
+	"""
+	tags: [Tag!]!
 	"""
 	Returns the original markdown content for editing
 	"""
@@ -265,9 +295,18 @@ type Queries {
 	Owned site by id; null if missing or not owned
 	"""
 	site(id: UUID!): Site
+	"""
+	Tags of an owned site, name asc
+	"""
+	tags(siteId: UUID!): [Tag!]!
 }
 
 union RefreshAccessTokenResult = AuthorizedUser | AuthError
+
+input RenameTagInput {
+	id: UUID!
+	name: String!
+}
 
 union ResendVerificationEmailResult = EmailVerifySuccess | AuthError
 
@@ -315,6 +354,16 @@ type Subscriptions {
 	values: Int!
 }
 
+type Tag {
+	id: UUID!
+	siteId: UUID!
+	name: String!
+	slug: String!
+	createdAt: NaiveDateTime!
+}
+
+union TagMutationResult = Tag | DeletedTag | ValidationErrorType | AuthError | NotFoundError | DbError
+
 """
 A UUID is a unique 128-bit number, stored as 16 octets. UUIDs are parsed as
 Strings within GraphQL. UUIDs are used to assign unique identifiers to
@@ -335,6 +384,10 @@ input UpdatePostInput {
 	description: String
 	slug: String
 	coverImage: String
+	"""
+	Replaces post tags; omit to keep. Missing tags are created.
+	"""
+	tagNames: [String!]
 }
 
 """

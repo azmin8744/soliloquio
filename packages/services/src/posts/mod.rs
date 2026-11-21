@@ -2,7 +2,8 @@ use chrono::NaiveDateTime;
 use repositories::{PostModel as Model, UserModel};
 use repositories::PostRepository;
 use crate::sites::{self, SiteError};
-use sea_orm::DatabaseConnection;
+use crate::tags::{self, TagError};
+use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use std::fmt;
 use url::Url;
 use uuid::Uuid;
@@ -36,6 +37,8 @@ pub struct PostInput {
     pub description: Option<String>,
     pub slug: Option<String>,
     pub cover_image: Option<String>,
+    /// `None` = leave unchanged; `Some` = replace.
+    pub tag_names: Option<Vec<String>>,
 }
 
 fn check_len(field: &str, value: &str, max: usize) -> Result<(), PostError> {
@@ -72,6 +75,20 @@ async fn require_owned(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Resu
     }
 }
 
+impl From<TagError> for PostError {
+    fn from(e: TagError) -> Self {
+        match e {
+            TagError::Validation(m) => PostError::Validation(m),
+            e => PostError::Db(e.to_string()),
+        }
+    }
+}
+
+/// Validated `(name, slug)` pairs, if tags given.
+fn validate_tags(input: &PostInput) -> Result<Option<Vec<(String, String)>>, PostError> {
+    Ok(input.tag_names.as_deref().map(tags::normalize_names).transpose()?)
+}
+
 impl From<SiteError> for PostError {
     fn from(e: SiteError) -> Self {
         match e {
@@ -79,6 +96,10 @@ impl From<SiteError> for PostError {
             e => PostError::Db(e.to_string()),
         }
     }
+}
+
+fn db_err(e: DbErr) -> PostError {
+    PostError::Db(e.to_string())
 }
 
 fn require_verified(user: &UserModel) -> Result<(), PostError> {
@@ -96,9 +117,11 @@ pub async fn create(
 ) -> Result<Model, PostError> {
     require_verified(user)?;
     validate(&input)?;
+    let tag_pairs = validate_tags(&input)?;
     sites::get_owned(db, user.id, site_id).await?;
-    PostRepository::create_post(
-        db,
+    let txn = db.begin().await.map_err(db_err)?;
+    let post = PostRepository::create_post(
+        &txn,
         user.id,
         site_id,
         input.title,
@@ -109,7 +132,12 @@ pub async fn create(
         input.cover_image,
     )
     .await
-    .map_err(PostError::Db)
+    .map_err(PostError::Db)?;
+    if let Some(pairs) = tag_pairs.filter(|p| !p.is_empty()) {
+        tags::set_for_post(&txn, site_id, post.id, pairs).await?;
+    }
+    txn.commit().await.map_err(db_err)?;
+    Ok(post)
 }
 
 pub async fn update(
@@ -120,9 +148,11 @@ pub async fn update(
 ) -> Result<Model, PostError> {
     require_verified(user)?;
     validate(&input)?;
+    let tag_pairs = validate_tags(&input)?;
     require_owned(db, user.id, id).await?;
-    PostRepository::update_post(
-        db,
+    let txn = db.begin().await.map_err(db_err)?;
+    let post = PostRepository::update_post(
+        &txn,
         user.id,
         id,
         input.title,
@@ -133,7 +163,12 @@ pub async fn update(
         input.cover_image,
     )
     .await
-    .map_err(PostError::Db)
+    .map_err(PostError::Db)?;
+    if let Some(pairs) = tag_pairs {
+        tags::set_for_post(&txn, post.site_id, post.id, pairs).await?;
+    }
+    txn.commit().await.map_err(db_err)?;
+    Ok(post)
 }
 
 pub async fn delete(
@@ -188,12 +223,13 @@ pub async fn get(
 pub async fn list_published(
     db: &DatabaseConnection,
     site_id: Uuid,
+    tag_id: Option<Uuid>,
     page: Option<i32>,
     first: Option<i32>,
     sort_by: PostSortBy,
     sort_dir: SortDirection,
 ) -> Result<PaginatedPosts, PostError> {
-    PostRepository::get_published_posts(db, site_id, page, first, sort_by, sort_dir)
+    PostRepository::get_published_posts(db, site_id, tag_id, page, first, sort_by, sort_dir)
         .await
         .map_err(PostError::Db)
 }
@@ -202,8 +238,9 @@ pub async fn search_published(
     db: &DatabaseConnection,
     site_id: Uuid,
     q: &str,
+    tag_id: Option<Uuid>,
 ) -> Result<Vec<Model>, PostError> {
-    PostRepository::search_published_posts(db, site_id, q)
+    PostRepository::search_published_posts(db, site_id, q, tag_id)
         .await
         .map_err(PostError::Db)
 }
@@ -260,6 +297,7 @@ mod tests {
             description: None,
             slug: None,
             cover_image: None,
+            tag_names: None,
         }
     }
 
