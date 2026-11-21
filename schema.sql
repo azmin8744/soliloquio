@@ -109,3 +109,20 @@ WITH (
     key_field = 'id',
     text_fields = '{"title": {"tokenizer": {"type": "icu"}}, "markdown_content": {"tokenizer": {"type": "icu"}}, "description": {"tokenizer": {"type": "icu"}}}'
 );
+
+create table tags (
+    id uuid primary key default gen_random_uuid(),
+    site_id uuid not null references sites(id) on delete cascade,
+    name text not null,
+    slug text not null,
+    created_at timestamp default current_timestamp not null
+);
+create unique index idx_tags_site_slug on tags (site_id, slug);
+create unique index idx_tags_site_name on tags (site_id, name);
+
+create table post_tags (
+    post_id uuid not null references posts(id) on delete cascade,
+    tag_id uuid not null references tags(id) on delete cascade,
+    primary key (post_id, tag_id)
+);
+create index idx_post_tags_tag on post_tags (tag_id, post_id);
