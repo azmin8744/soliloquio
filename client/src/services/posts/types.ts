@@ -21,6 +21,7 @@ export interface AddPostInput {
   description?: string;
   slug?: string;
   coverImage?: string;
+  tagNames?: string[];
 }
 
 export interface UpdatePostInput {
@@ -31,6 +32,7 @@ export interface UpdatePostInput {
   description?: string;
   slug?: string;
   coverImage?: string;
+  tagNames?: string[];
 }
 
 export interface DeletePostInput {

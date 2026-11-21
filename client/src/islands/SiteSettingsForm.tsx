@@ -3,6 +3,7 @@ import { getQueryClient } from "../utils/query_client.ts";
 import { useSite, useUpdateSite } from "../services/sites/hooks.ts";
 import { SiteForm } from "../components/SiteForm.tsx";
 import ApiKeysSection from "../components/ApiKeysSection.tsx";
+import TagsSection from "../components/TagsSection.tsx";
 import { setLastSite } from "../utils/site_storage.ts";
 import { useEffect, useState } from "preact/hooks";
 
@@ -59,6 +60,8 @@ function Inner({ siteId }: Props) {
       </div>
       <hr class="border-gray-200" />
       <ApiKeysSection siteId={siteId} />
+      <hr class="border-gray-200" />
+      <TagsSection siteId={siteId} />
     </div>
   );
 }

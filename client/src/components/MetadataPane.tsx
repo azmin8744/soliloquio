@@ -3,8 +3,11 @@ import type { EditorBuffer, MetaPaneTab } from "../utils/workspace_signals.ts";
 import { pendingInsertText } from "../utils/workspace_signals.ts";
 import { useAssets, useUploadAsset } from "../services/assets/hooks.ts";
 import type { Asset, AssetUrls } from "../services/assets/types.ts";
+import { useTags } from "../services/tags/hooks.ts";
+import { TagInput } from "./TagInput.tsx";
 
 interface MetadataPaneProps {
+  siteId: string;
   activeTab: MetaPaneTab;
   buffer: EditorBuffer;
   onBufferChange: (partial: Partial<EditorBuffer>) => void;
@@ -140,10 +143,15 @@ function ImageTile({
 }
 
 function MetaTab({
+  siteId,
   buffer,
   onBufferChange,
   onSwitchToImages,
-}: Pick<MetadataPaneProps, "buffer" | "onBufferChange" | "onSwitchToImages">) {
+}: Pick<
+  MetadataPaneProps,
+  "siteId" | "buffer" | "onBufferChange" | "onSwitchToImages"
+>) {
+  const { data: tags } = useTags(siteId);
   return (
     <div class="flex flex-col gap-3 p-4">
       <div>
@@ -201,6 +209,15 @@ function MetaTab({
           rows={2}
           placeholder="Short description…"
           class="w-full px-2 py-1.5 text-sm border border-gray-200 rounded outline-none focus:border-indigo-400 resize-none text-gray-700"
+        />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">Tags</label>
+        <TagInput
+          value={buffer.tagNames}
+          onChange={(tagNames) => onBufferChange({ tagNames })}
+          suggestions={tags?.map((t) => t.name) ?? []}
+          listId="post-tag-suggestions"
         />
       </div>
     </div>
@@ -276,6 +293,7 @@ function ImagesTab({
 }
 
 export function MetadataPane({
+  siteId,
   activeTab,
   buffer,
   onBufferChange,
@@ -308,6 +326,7 @@ export function MetadataPane({
       )}
       {activeTab === "meta" ? (
         <MetaTab
+          siteId={siteId}
           buffer={buffer}
           onBufferChange={onBufferChange}
           onSwitchToImages={onSwitchToImages}

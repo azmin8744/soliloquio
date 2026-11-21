@@ -23,6 +23,11 @@ const ADD_POST_MUTATION = `
         description
         slug
         coverImage
+        tags {
+          id
+          name
+          slug
+        }
         createdAt
         updatedAt
       }
@@ -51,6 +56,11 @@ const UPDATE_POST_MUTATION = `
         description
         slug
         coverImage
+        tags {
+          id
+          name
+          slug
+        }
         createdAt
         updatedAt
       }
@@ -107,6 +117,11 @@ const GET_POSTS_QUERY = `
         slug
         description
         coverImage
+        tags {
+          id
+          name
+          slug
+        }
       }
     }
   }
@@ -125,6 +140,11 @@ const GET_POST_QUERY = `
       slug
       description
       coverImage
+      tags {
+        id
+        name
+        slug
+      }
     }
   }
 `;
