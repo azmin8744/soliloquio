@@ -51,6 +51,7 @@ This is a Rust workspace with multiple packages organized by domain:
 - **users**: User accounts with email/password
 - **posts**: User-generated content with markdown support
 - **refresh_tokens**: Multi-device session management
+- **tags** / **post_tags**: Site-scoped tags, many-to-many with posts
 
 ### Key Dependencies
 - **async-graphql**: GraphQL server implementation
