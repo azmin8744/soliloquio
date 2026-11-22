@@ -16,6 +16,8 @@ pub const MAX_ATTEMPTS: i32 = 6;
 /// Wait after failed attempt n (1-based).
 const BACKOFF_SECS: [i64; 5] = [30, 120, 600, 3600, 21600];
 const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// DNS not covered by SEND_TIMEOUT; keep send well under LEASE.
+const DNS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 /// Claimed row reclaimable after this (worker crash).
 const LEASE: Duration = Duration::seconds(60);
 const BATCH: u64 = 50;
@@ -49,8 +51,9 @@ async fn resolve_pinned(url: &Url, allow_private: bool) -> Result<Option<(String
         Some(Host::Ipv6(ip)) if check(ip.into()) => Ok(None),
         Some(Host::Ipv4(_) | Host::Ipv6(_)) => Err("destination is a private address".into()),
         Some(Host::Domain(d)) => {
-            let addrs: Vec<SocketAddr> = tokio::net::lookup_host((d, port))
+            let addrs: Vec<SocketAddr> = tokio::time::timeout(DNS_TIMEOUT, tokio::net::lookup_host((d, port)))
                 .await
+                .map_err(|_| "dns: timeout")?
                 .map_err(|e| format!("dns: {e}"))?
                 .collect();
             let first = *addrs.first().ok_or("dns: no address")?;
