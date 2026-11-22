@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   resultError,
   useCreateWebhook,
@@ -17,6 +17,11 @@ import {
   MAX_WEBHOOK_HEADERS,
 } from "../utils/webhook_headers.ts";
 import { Button } from "./Button.tsx";
+
+interface NewSecret {
+  url: string;
+  secret: string;
+}
 
 const INPUT =
   "rounded-md border-gray-300 border px-2 py-1 text-sm shadow-sm min-w-0";
@@ -71,18 +76,26 @@ function HeaderRows({ rows, onChange }: HeaderRowsProps) {
 }
 
 function SecretBanner({
+  url,
   secret,
   onDismiss,
 }: {
+  url: string;
   secret: string;
   onDismiss: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
   return (
     <div class="rounded-md bg-green-50 p-4">
       <p class="text-sm font-medium text-green-800 mb-2">
         Signing secret — copy it now, it won't be shown again.
       </p>
+      <p class="text-xs text-green-800 mb-2 break-all">{url}</p>
       <div class="flex items-center gap-2">
         <code class="flex-1 text-xs bg-white border rounded px-2 py-1 overflow-x-auto">
           {secret}
@@ -90,11 +103,13 @@ function SecretBanner({
         <button
           type="button"
           class="text-sm text-green-700 underline"
-          onClick={() => {
-            navigator.clipboard.writeText(secret);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          }}
+          onClick={() =>
+            // no clipboard (insecure ctx) → select <code> text manually
+            navigator.clipboard?.writeText(secret).then(
+              () => setCopied(true),
+              () => {},
+            )
+          }
         >
           {copied ? "Copied!" : "Copy"}
         </button>
@@ -117,7 +132,7 @@ const STATUS_CLASS = {
 };
 
 function Deliveries({ webhookId }: { webhookId: string }) {
-  const { data, isLoading } = useWebhookDeliveries(webhookId, true);
+  const { data, isLoading } = useWebhookDeliveries(webhookId);
   if (isLoading) return <p class="text-xs text-gray-500">Loading...</p>;
   if (!data?.length)
     return <p class="text-xs text-gray-400">No deliveries yet.</p>;
@@ -131,6 +146,7 @@ function Deliveries({ webhookId }: { webhookId: string }) {
           <span class="font-mono">{d.eventType}</span>
           <span>{d.lastStatusCode ?? "-"}</span>
           <span class="text-gray-500">
+            {/* NaiveDateTime is UTC */}
             {new Date(`${d.createdAt}Z`).toLocaleString()}
           </span>
           {d.attempts > 1 && (
@@ -152,7 +168,7 @@ function WebhookRow({
   onSecret,
 }: {
   webhook: Webhook;
-  onSecret: (s: string) => void;
+  onSecret: (s: NewSecret) => void;
 }) {
   const update = useUpdateWebhook();
   const remove = useDeleteWebhook();
@@ -164,8 +180,9 @@ function WebhookRow({
   const [headers, setHeaders] = useState<WebhookHeader[] | null>(null);
 
   const onResult = (r: WebhookMutationResult) => {
-    setError(resultError(r));
-    return !resultError(r);
+    const e = resultError(r);
+    setError(e);
+    return !e;
   };
 
   const saveHeaders = () => {
@@ -248,7 +265,7 @@ function WebhookRow({
             rotate.mutate(webhook.id, {
               onSuccess: (r) => {
                 if (onResult(r) && r.__typename === "WebhookWithSecret")
-                  onSecret(r.secret);
+                  onSecret({ url: r.webhook.url, secret: r.secret });
               },
             });
           }}
@@ -305,11 +322,11 @@ function WebhookRow({
 }
 
 export default function WebhooksSection({ siteId }: { siteId: string }) {
-  const { data: webhooks, isLoading } = useWebhooks(siteId);
+  const { data: webhooks, isLoading, isError } = useWebhooks(siteId);
   const create = useCreateWebhook(siteId);
   const [url, setUrl] = useState("");
   const [headers, setHeaders] = useState<WebhookHeader[]>([]);
-  const [secret, setSecret] = useState<string | null>(null);
+  const [secret, setSecret] = useState<NewSecret | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleCreate = (e: Event) => {
@@ -323,7 +340,7 @@ export default function WebhooksSection({ siteId }: { siteId: string }) {
         onSuccess: (r) => {
           setError(resultError(r));
           if (r.__typename === "WebhookWithSecret") {
-            setSecret(r.secret);
+            setSecret({ url: r.webhook.url, secret: r.secret });
             setUrl("");
             setHeaders([]);
           }
@@ -342,9 +359,7 @@ export default function WebhooksSection({ siteId }: { siteId: string }) {
         work as is.
       </p>
 
-      {secret && (
-        <SecretBanner secret={secret} onDismiss={() => setSecret(null)} />
-      )}
+      {secret && <SecretBanner {...secret} onDismiss={() => setSecret(null)} />}
 
       <form onSubmit={handleCreate} class="space-y-2">
         <div class="flex gap-2">
@@ -366,6 +381,8 @@ export default function WebhooksSection({ siteId }: { siteId: string }) {
 
       {isLoading ? (
         <p class="text-sm text-gray-500">Loading webhooks...</p>
+      ) : isError ? (
+        <p class="text-sm text-red-600">Failed to load webhooks.</p>
       ) : (
         <ul class="divide-y divide-gray-200 border rounded-md">
           {webhooks && webhooks.length === 0 && (

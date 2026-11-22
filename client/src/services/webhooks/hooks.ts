@@ -28,20 +28,25 @@ export function useWebhooks(siteId: UUID) {
   });
 }
 
-export function useWebhookDeliveries(webhookId: UUID, enabled: boolean) {
+export function useWebhookDeliveries(webhookId: UUID) {
   return useQuery({
     queryKey: webhookKeys.deliveries(webhookId),
     queryFn: () => getWebhookDeliveries(webhookId),
-    enabled,
     // pending rows change in the background
-    refetchInterval: enabled ? 5000 : false,
+    refetchInterval: (q) =>
+      q.state.data?.some((d) => d.status === "PENDING") ? 5000 : false,
   });
 }
 
 function useWebhookMutation<T>(fn: (v: T) => Promise<WebhookMutationResult>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: fn,
+    // network / top-level errors → error result, so callers show one path
+    mutationFn: (v: T): Promise<WebhookMutationResult> =>
+      fn(v).catch((e) => ({
+        __typename: "DbError",
+        message: e instanceof Error ? e.message : String(e),
+      })),
     onSuccess: (data) => {
       if (!resultError(data))
         queryClient.invalidateQueries({ queryKey: webhookKeys.all });
