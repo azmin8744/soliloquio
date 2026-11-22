@@ -8,6 +8,7 @@ pub mod users;
 pub mod validation;
 pub mod email;
 pub mod verification_token;
+pub mod webhooks;
 
 #[cfg(test)]
 pub mod test_helpers;
