@@ -7,6 +7,8 @@ pub mod site;
 pub mod tag;
 pub mod user;
 pub mod verification_token;
+pub mod webhook;
+pub mod webhook_delivery;
 
 pub use api_key::ApiKeyDao;
 pub use asset::AssetDao;
@@ -17,3 +19,5 @@ pub use site::SiteDao;
 pub use tag::{TagDao, TagWithCount};
 pub use user::UserDao;
 pub use verification_token::VerificationTokenDao;
+pub use webhook::WebhookDao;
+pub use webhook_delivery::WebhookDeliveryDao;
