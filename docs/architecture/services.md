@@ -5,7 +5,7 @@ The `packages/services` package holds business logic: posts, auth/tokens, API ke
 
 -   **Dependencies**: `services` → `repositories` → `data-access-objects` → `models`. `repositories` must not depend on `services`, because that would create a crate cycle.
 -   **Persistence only via `repositories`**: Every module reads and writes through a repository (`UserRepository`, `PostRepository`, `AssetRepository`, `ApiKeyRepository`, `SiteRepository`, `TagRepository`, `WebhookRepository`, `WebhookDeliveryRepository`, `RefreshTokenRepository`, `VerificationTokenRepository`). `graphql` (and `src/upload.rs`) call only `services`.
--   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `SiteModel`, `TagModel`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
+-   **`models` is a dev-dependency**: Services use the model types that `repositories` re-exports (`UserModel`, `PostModel`, `AssetModel`, `ApiKeyModel`, `SiteModel`, `TagModel`, `WebhookModel`, `WebhookDeliveryModel`, `WebhookDeliveryStatus`, `RefreshTokenModel`, `VerificationTokenModel`, `TokenKind`). These are aliases, so no conversion is needed. Any non-test `models::` use is a compile error. Tests may still use `models` directly.
 -   **`sea_orm`** stays a dependency, for `DatabaseConnection`, `DbErr` and transactions.
 
 ## Module Structure
