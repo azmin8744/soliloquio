@@ -10,3 +10,5 @@ pub use super::spatial_ref_sys::Entity as SpatialRefSys;
 pub use super::tags::Entity as Tags;
 pub use super::users::Entity as Users;
 pub use super::verification_tokens::Entity as VerificationTokens;
+pub use super::webhook_deliveries::Entity as WebhookDeliveries;
+pub use super::webhooks::Entity as Webhooks;

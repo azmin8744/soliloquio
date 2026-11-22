@@ -13,3 +13,5 @@ pub mod spatial_ref_sys;
 pub mod tags;
 pub mod users;
 pub mod verification_tokens;
+pub mod webhook_deliveries;
+pub mod webhooks;

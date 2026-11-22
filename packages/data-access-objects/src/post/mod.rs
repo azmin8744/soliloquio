@@ -91,8 +91,8 @@ impl PostDao {
         Entity::update(model).exec(db).await
     }
 
-    pub async fn delete(
-        db: &DatabaseConnection,
+    pub async fn delete<C: ConnectionTrait>(
+        db: &C,
         model: ActiveModel,
     ) -> Result<DeleteResult, DbErr> {
         Entity::delete(model).exec(db).await
