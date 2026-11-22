@@ -6,3 +6,4 @@ pub mod site;
 pub mod sort;
 pub mod tag;
 pub mod user;
+pub mod webhook;

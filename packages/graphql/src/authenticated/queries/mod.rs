@@ -4,6 +4,7 @@ mod posts;
 mod sites;
 mod tags;
 mod users;
+mod webhooks;
 
 #[derive(MergedObject, Default)]
 pub struct Queries(
@@ -12,4 +13,5 @@ pub struct Queries(
     assets::AssetQueries,
     sites::SiteQueries,
     tags::TagQueries,
+    webhooks::WebhookQueries,
 );
