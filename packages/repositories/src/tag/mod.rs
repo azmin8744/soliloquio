@@ -41,8 +41,8 @@ impl TagRepository {
         TagDao::insert(db, am).await
     }
 
-    pub async fn rename(
-        db: &DatabaseConnection,
+    pub async fn rename<C: ConnectionTrait>(
+        db: &C,
         tag: Model,
         name: String,
         slug: String,
@@ -53,7 +53,7 @@ impl TagRepository {
         TagDao::update(db, am).await
     }
 
-    pub async fn delete(db: &DatabaseConnection, id: Uuid) -> Result<(), DbErr> {
+    pub async fn delete<C: ConnectionTrait>(db: &C, id: Uuid) -> Result<(), DbErr> {
         TagDao::delete(db, id).await.map(|_| ())
     }
 

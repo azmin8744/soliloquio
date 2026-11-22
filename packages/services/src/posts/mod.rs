@@ -3,7 +3,7 @@ use repositories::{PostModel as Model, UserModel};
 use repositories::PostRepository;
 use crate::sites::{self, SiteError};
 use crate::tags::{self, TagError};
-use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
 use std::fmt;
 use url::Url;
 use uuid::Uuid;
@@ -67,9 +67,9 @@ fn validate(input: &PostInput) -> Result<(), PostError> {
     Ok(())
 }
 
-async fn require_owned(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Result<(), PostError> {
+async fn require_owned<C: ConnectionTrait>(db: &C, user_id: Uuid, id: Uuid) -> Result<Model, PostError> {
     match PostRepository::get_post(db, user_id, id).await {
-        Ok(Some(_)) => Ok(()),
+        Ok(Some(p)) => Ok(p),
         Ok(None) => Err(PostError::NotFound),
         Err(e) => Err(PostError::Db(e)),
     }
