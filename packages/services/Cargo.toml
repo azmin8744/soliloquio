@@ -21,9 +21,13 @@ tracing = "0.1"
 lettre = { version = "0.11", default-features = false, features = ["tokio1", "smtp-transport", "builder", "native-tls", "tokio1-native-tls"] }
 image = { version = "0.25", features = ["webp"] }
 argon2 = { version = "0.5.3", features = ["default"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+hmac = "0.13"
+hex = "0.4"
 rand = "0.9"
+tokio = { version = "1", features = ["net", "time", "rt"] }
 
 [dev-dependencies]
 models = { path = "../models" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util"] }
 dotenvy = "0.15"

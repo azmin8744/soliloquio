@@ -1,6 +1,7 @@
 //! Site webhooks: CRUD, outbox enqueue (+ debounce/coalesce). Delivery in `worker`.
 
 pub mod guard;
+pub mod worker;
 
 use crate::sites::{self, SiteError};
 use base64::Engine;
