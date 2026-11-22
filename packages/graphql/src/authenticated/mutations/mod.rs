@@ -4,6 +4,7 @@ mod posts;
 mod sites;
 mod tags;
 mod users;
+mod webhooks;
 
 #[derive(MergedObject, Default)]
 pub struct Mutations(
@@ -12,4 +13,5 @@ pub struct Mutations(
     assets::AssetMutation,
     sites::SiteMutation,
     tags::TagMutation,
+    webhooks::WebhookMutation,
 );
