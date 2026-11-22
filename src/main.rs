@@ -138,6 +138,12 @@ async fn main() -> std::io::Result<()> {
         Err(err) => panic!("{}", err),
     };
 
+    // in-flight on shutdown → lease expires, resent next start
+    actix_web::rt::spawn(services::webhooks::worker::run(
+        db.clone(),
+        services::webhooks::config().clone(),
+    ));
+
     let allowed_origins: Vec<String> = std::env::var("ALLOWED_ORIGINS")
         .unwrap_or_else(|_| "http://localhost:8001".to_string())
         .split(',')
