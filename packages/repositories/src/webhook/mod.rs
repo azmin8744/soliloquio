@@ -93,11 +93,12 @@ impl WebhookRepository {
         WebhookDao::list_by_site(conn, site_id).await
     }
 
-    pub async fn list_enabled_by_site<C: ConnectionTrait>(
+    /// Locked until txn end: serializes concurrent enqueue per webhook.
+    pub async fn list_enabled_by_site_for_update<C: ConnectionTrait>(
         conn: &C,
         site_id: Uuid,
     ) -> Result<Vec<Model>, DbErr> {
-        WebhookDao::list_enabled_by_site(conn, site_id).await
+        WebhookDao::list_enabled_by_site_for_update(conn, site_id).await
     }
 
     /// `false` if missing.
@@ -148,7 +149,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_list_enabled_by_site() {
+    async fn test_list_enabled_by_site_for_update() {
         let db = setup_test_db().await;
         let (user, email) = create_test_user(&db, "webhook_list").await;
         let site_id = default_site_id(&db, user.id).await;
@@ -165,7 +166,7 @@ mod tests {
         let all: Vec<_> = WebhookRepository::list_by_site(&db, site_id).await.unwrap().iter().map(|w| w.id).collect();
         assert_eq!(all.len(), 2);
         let enabled: Vec<_> =
-            WebhookRepository::list_enabled_by_site(&db, site_id).await.unwrap().iter().map(|w| w.id).collect();
+            WebhookRepository::list_enabled_by_site_for_update(&db, site_id).await.unwrap().iter().map(|w| w.id).collect();
         assert_eq!(enabled, vec![a.id]);
 
         cleanup_user_by_email(&db, &email).await;

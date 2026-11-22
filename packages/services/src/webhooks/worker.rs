@@ -100,7 +100,10 @@ async fn send(
     let headers = build_headers(w, d, &body).map_err(fail)?;
 
     let pinned = resolve_pinned(&url, cfg.allow_private_networks).await.map_err(fail)?;
-    let mut b = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(SEND_TIMEOUT);
+    let mut b = reqwest::Client::builder()
+        .no_proxy() // proxy would resolve DNS itself → bypass pin
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(SEND_TIMEOUT);
     if let Some((domain, addr)) = pinned {
         b = b.resolve(&domain, addr);
     }

@@ -12,6 +12,7 @@ use repositories::{
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr};
 use serde_json::{json, Value};
+use reqwest::header::{HeaderName, HeaderValue};
 use std::fmt;
 use std::sync::OnceLock;
 use uuid::Uuid;
@@ -116,7 +117,11 @@ pub fn validate_headers(headers: &[WebhookHeader]) -> Result<(), WebhookError> {
     let mut seen = Vec::with_capacity(headers.len());
     for h in headers {
         let lower = h.name.to_ascii_lowercase();
-        if h.name.is_empty() || h.name.len() > MAX_HEADER_NAME_LEN || !h.name.chars().all(is_tchar) {
+        if h.name.is_empty()
+            || h.name.len() > MAX_HEADER_NAME_LEN
+            || !h.name.chars().all(is_tchar)
+            || HeaderName::from_bytes(h.name.as_bytes()).is_err()
+        {
             return v(format!("invalid header name: {}", h.name));
         }
         if RESERVED_HEADERS.contains(&lower.as_str()) || lower.starts_with(RESERVED_HEADER_PREFIX) {
@@ -125,10 +130,11 @@ pub fn validate_headers(headers: &[WebhookHeader]) -> Result<(), WebhookError> {
         if seen.contains(&lower) {
             return v(format!("duplicate header name: {}", h.name));
         }
-        if h.value.chars().count() > MAX_HEADER_VALUE_LEN {
-            return v(format!("header value must be {MAX_HEADER_VALUE_LEN} characters or fewer"));
+        if h.value.len() > MAX_HEADER_VALUE_LEN {
+            return v(format!("header value must be {MAX_HEADER_VALUE_LEN} bytes or fewer"));
         }
-        if h.value.contains(['\r', '\n', '\0']) {
+        // same rule as send time (HeaderValue)
+        if h.value.contains(['\r', '\n', '\0']) || HeaderValue::from_str(&h.value).is_err() {
             return v(format!("invalid header value: {}", h.name));
         }
         seen.push(lower);
@@ -230,12 +236,14 @@ pub async fn rotate_secret(
     Ok((w, secret))
 }
 
-/// Caller must own the webhook. Newest first, `limit` capped at 100.
+/// Newest first, `limit` capped at 100.
 pub async fn recent_deliveries(
     db: &DatabaseConnection,
+    user_id: Uuid,
     webhook_id: Uuid,
     limit: u64,
 ) -> Result<Vec<WebhookDeliveryModel>, WebhookError> {
+    get_owned(db, user_id, webhook_id).await?;
     WebhookDeliveryRepository::list_recent(db, webhook_id, limit.min(MAX_RECENT_DELIVERIES))
         .await
         .map_err(db_err)
@@ -248,6 +256,9 @@ pub async fn send_test(
     id: Uuid,
 ) -> Result<WebhookDeliveryModel, WebhookError> {
     let w = get_owned(db, user_id, id).await?;
+    if !w.enabled {
+        return Err(WebhookError::Validation("webhook is disabled".into()));
+    }
     let site = sites::get(db, w.site_id).await?.ok_or(WebhookError::NotFound)?;
     let now = Utc::now().naive_utc();
     let did = Uuid::new_v4();
@@ -274,7 +285,8 @@ pub async fn notify_contents_updated<C: ConnectionTrait>(
 ) -> Result<(), WebhookError> {
     let now = Utc::now().naive_utc();
     let due = now + config().debounce;
-    for w in WebhookRepository::list_enabled_by_site(conn, site.id).await.map_err(db_err)? {
+    // webhook row lock: concurrent writers can't both miss the unsent row and insert twice
+    for w in WebhookRepository::list_enabled_by_site_for_update(conn, site.id).await.map_err(db_err)? {
         let existing = WebhookDeliveryRepository::find_unsent_for_update(conn, w.id, EVENT_CONTENTS_UPDATED)
             .await
             .map_err(db_err)?;
@@ -366,6 +378,8 @@ mod tests {
             vec![h("X-A:", "v")],
             vec![h(&"a".repeat(65), "v")],
             vec![h("X-A", &"a".repeat(1025))],
+            vec![h("X-A", "a\x01")],
+            vec![h("X-A", "a\x7f")],
         ];
         for hs in bad {
             assert!(matches!(validate_headers(&hs), Err(WebhookError::Validation(_))), "{hs:?}");
@@ -432,7 +446,7 @@ mod tests {
         assert_eq!(w.secret, secret);
         assert_eq!(create(&db, other.id, site.id, input()).await.unwrap_err(), WebhookError::NotFound);
         assert!(matches!(
-            create(&db, uid, site.id, WebhookInput { url: "http://x.example".into(), headers: vec![] }).await,
+            create(&db, uid, site.id, WebhookInput { url: "ftp://x.example".into(), headers: vec![] }).await,
             Err(WebhookError::Validation(_))
         ));
 
@@ -454,7 +468,10 @@ mod tests {
         assert_ne!(s2, secret);
         assert_eq!(w3.secret, s2);
 
+        assert!(matches!(send_test(&db, uid, w.id).await, Err(WebhookError::Validation(_))), "disabled");
+        update(&db, uid, w.id, WebhookUpdate { enabled: Some(true), ..Default::default() }).await.unwrap();
         let ping = send_test(&db, uid, w.id).await.unwrap();
+        assert_eq!(recent_deliveries(&db, other.id, w.id, 10).await.unwrap_err(), WebhookError::NotFound);
         assert_eq!(ping.event_type, EVENT_PING);
         assert_eq!(ping.payload["client_payload"]["id"], ping.id.to_string());
 
@@ -467,7 +484,7 @@ mod tests {
     }
 
     async fn contents_rows(db: &DatabaseConnection, wid: Uuid) -> Vec<WebhookDeliveryModel> {
-        recent_deliveries(db, wid, 100)
+        WebhookDeliveryRepository::list_recent(db, wid, 100)
             .await
             .unwrap()
             .into_iter()
@@ -493,7 +510,7 @@ mod tests {
         assert!(contents_rows(&db, off.id).await.is_empty());
         // ping untouched, not merged
         let pings: Vec<_> =
-            recent_deliveries(&db, a.id, 100).await.unwrap().into_iter().filter(|d| d.event_type == EVENT_PING).collect();
+            recent_deliveries(&db, uid, a.id, 100).await.unwrap().into_iter().filter(|d| d.event_type == EVENT_PING).collect();
         assert_eq!(pings.len(), 1);
 
         cleanup_user_with_posts(&db, uid).await;
