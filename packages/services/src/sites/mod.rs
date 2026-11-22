@@ -1,5 +1,6 @@
 use repositories::{SiteFields, SiteModel, SiteRepository};
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr};
+use crate::webhooks::{self, WebhookError};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
 use std::fmt;
 use uuid::Uuid;
 
@@ -127,10 +128,18 @@ pub async fn update(
     input: SiteInput,
 ) -> Result<SiteModel, SiteError> {
     let fields = validate(input)?;
-    SiteRepository::update(db, user_id, id, fields)
+    let txn = db.begin().await.map_err(db_err)?;
+    let site = SiteRepository::update(&txn, user_id, id, fields)
         .await
         .map_err(db_err)?
-        .ok_or(SiteError::NotFound)
+        .ok_or(SiteError::NotFound)?;
+    webhooks::notify_contents_updated(&txn, &site).await.map_err(webhook_err)?;
+    txn.commit().await.map_err(db_err)?;
+    Ok(site)
+}
+
+fn webhook_err(e: WebhookError) -> SiteError {
+    SiteError::Db(e.to_string())
 }
 
 /// Returns user's default site, creating it if missing.

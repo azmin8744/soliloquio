@@ -304,6 +304,14 @@ pub async fn notify_contents_updated<C: ConnectionTrait>(
     Ok(())
 }
 
+/// [`notify_contents_updated`] by site id; no-op if site missing.
+pub async fn notify_site<C: ConnectionTrait>(conn: &C, site_id: Uuid) -> Result<(), WebhookError> {
+    match sites::get(conn, site_id).await? {
+        Some(site) => notify_contents_updated(conn, &site).await,
+        None => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -515,6 +523,84 @@ mod tests {
         am.update(&db).await.unwrap();
         notify_contents_updated(&db, &site).await.unwrap();
         assert_eq!(contents_rows(&db, w.id).await.len(), 2);
+
+        cleanup_user_with_posts(&db, uid).await;
+    }
+
+    /// Count + delete `contents_updated` rows, so each step is checked alone.
+    async fn take(db: &DatabaseConnection, wid: Uuid) -> usize {
+        use models::webhook_deliveries::{Column, Entity};
+        use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        let n = contents_rows(db, wid).await.len();
+        Entity::delete_many()
+            .filter(Column::WebhookId.eq(wid))
+            .filter(Column::EventType.eq(EVENT_CONTENTS_UPDATED))
+            .exec(db)
+            .await
+            .unwrap();
+        n
+    }
+
+    fn post(published: bool, slug: &str) -> crate::posts::PostInput {
+        crate::posts::PostInput {
+            title: "t".into(),
+            content: "c".into(),
+            is_published: Some(published),
+            description: None,
+            slug: Some(slug.into()),
+            cover_image: None,
+            tag_names: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_fires_on_public_changes_only() {
+        use crate::{posts, tags};
+        let (db, uid, site) = setup("wh_fire").await;
+        let mut am = repositories::UserRepository::find_by_id(&db, uid).await.unwrap().unwrap().into_active_model();
+        am.email_verified_at = ActiveValue::set(Some(Utc::now().naive_utc()));
+        let user = am.update(&db).await.unwrap();
+        let (w, _) = create(&db, uid, site.id, input()).await.unwrap();
+
+        let p = posts::create(&db, &user, site.id, post(false, "a")).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 0, "create draft");
+        posts::update(&db, &user, p.id, post(false, "a")).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 0, "draft -> draft");
+        posts::update(&db, &user, p.id, post(true, "a")).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "draft -> published");
+        posts::update(&db, &user, p.id, post(true, "a")).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "published -> published");
+        posts::update(&db, &user, p.id, post(false, "a")).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "published -> draft");
+        posts::delete(&db, &user, p.id).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 0, "delete draft");
+
+        let p = posts::create(&db, &user, site.id, post(true, "b")).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "create published");
+        let q = posts::create(&db, &user, site.id, post(true, "c")).await.unwrap();
+        take(&db, w.id).await;
+        // failed write → txn rolled back, nothing queued
+        assert!(posts::update(&db, &user, q.id, post(true, "b")).await.is_err());
+        assert_eq!(take(&db, w.id).await, 0, "failed update");
+        posts::delete(&db, &user, p.id).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "delete published");
+
+        let s = sites::SiteInput {
+            name: site.name.clone(),
+            slug: site.slug.clone(),
+            site_title: None,
+            display_name: None,
+            bio: None,
+        };
+        sites::update(&db, uid, site.id, s).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "updateSite");
+
+        let t = tags::create(&db, uid, site.id, "Rust").await.unwrap();
+        assert_eq!(take(&db, w.id).await, 0, "create tag");
+        tags::rename(&db, uid, t.id, "Rust Lang").await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "rename tag");
+        tags::delete(&db, uid, t.id).await.unwrap();
+        assert_eq!(take(&db, w.id).await, 1, "delete tag");
 
         cleanup_user_with_posts(&db, uid).await;
     }

@@ -3,6 +3,7 @@ use repositories::{PostModel as Model, UserModel};
 use repositories::PostRepository;
 use crate::sites::{self, SiteError};
 use crate::tags::{self, TagError};
+use crate::webhooks::{self, affects_public, WebhookError};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
 use std::fmt;
 use url::Url;
@@ -89,6 +90,12 @@ fn validate_tags(input: &PostInput) -> Result<Option<Vec<(String, String)>>, Pos
     Ok(input.tag_names.as_deref().map(tags::normalize_names).transpose()?)
 }
 
+impl From<WebhookError> for PostError {
+    fn from(e: WebhookError) -> Self {
+        PostError::Db(e.to_string())
+    }
+}
+
 impl From<SiteError> for PostError {
     fn from(e: SiteError) -> Self {
         match e {
@@ -118,7 +125,7 @@ pub async fn create(
     require_verified(user)?;
     validate(&input)?;
     let tag_pairs = validate_tags(&input)?;
-    sites::get_owned(db, user.id, site_id).await?;
+    let site = sites::get_owned(db, user.id, site_id).await?;
     let txn = db.begin().await.map_err(db_err)?;
     let post = PostRepository::create_post(
         &txn,
@@ -136,6 +143,9 @@ pub async fn create(
     if let Some(pairs) = tag_pairs.filter(|p| !p.is_empty()) {
         tags::set_for_post(&txn, site_id, post.id, pairs).await?;
     }
+    if affects_public(None, Some(post.is_published)) {
+        webhooks::notify_contents_updated(&txn, &site).await?;
+    }
     txn.commit().await.map_err(db_err)?;
     Ok(post)
 }
@@ -149,8 +159,8 @@ pub async fn update(
     require_verified(user)?;
     validate(&input)?;
     let tag_pairs = validate_tags(&input)?;
-    require_owned(db, user.id, id).await?;
     let txn = db.begin().await.map_err(db_err)?;
+    let before = require_owned(&txn, user.id, id).await?;
     let post = PostRepository::update_post(
         &txn,
         user.id,
@@ -167,6 +177,9 @@ pub async fn update(
     if let Some(pairs) = tag_pairs {
         tags::set_for_post(&txn, post.site_id, post.id, pairs).await?;
     }
+    if affects_public(Some(before.is_published), Some(post.is_published)) {
+        webhooks::notify_site(&txn, post.site_id).await?;
+    }
     txn.commit().await.map_err(db_err)?;
     Ok(post)
 }
@@ -177,10 +190,16 @@ pub async fn delete(
     id: Uuid,
 ) -> Result<Uuid, PostError> {
     require_verified(user)?;
-    require_owned(db, user.id, id).await?;
-    PostRepository::delete_post(db, user.id, id)
+    let txn = db.begin().await.map_err(db_err)?;
+    let before = require_owned(&txn, user.id, id).await?;
+    PostRepository::delete_post(&txn, user.id, id)
         .await
-        .map_err(PostError::Db)
+        .map_err(PostError::Db)?;
+    if affects_public(Some(before.is_published), None) {
+        webhooks::notify_site(&txn, before.site_id).await?;
+    }
+    txn.commit().await.map_err(db_err)?;
+    Ok(id)
 }
 
 pub async fn list(
