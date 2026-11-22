@@ -10,8 +10,8 @@ Resolvers call `services` only, then map the results to GraphQL types.
 
 ## Module Structure
 -   **`authenticated`**: The main schema roots. Each root is a `MergedObject` combining per-domain objects.
-    -   `queries`: `users` (`me`, `apiKeys(siteId)`), `posts` (`posts(siteId)`, `post(id)`), `assets`, `sites` (`sites`, `site(id)`), `tags` (`tags(siteId)`). `Post.tags` lists a post's tags.
-    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys per site), `posts` (`addPost` takes `siteId`), `assets`, `sites` (`createSite`, `updateSite`), `tags` (`createTag`, `renameTag`, `deleteTag`). `addPost` / `updatePost` accept `tagNames` (omit = keep; missing tags created). Each mutation file defines its own `InputObject` and `From` conversion into the service input.
+    -   `queries`: `users` (`me`, `apiKeys(siteId)`), `posts` (`posts(siteId)`, `post(id)`), `assets`, `sites` (`sites`, `site(id)`), `tags` (`tags(siteId)`), `webhooks` (`webhooks(siteId)`, `webhookDeliveries(webhookId, first)`). `Post.tags` lists a post's tags.
+    -   `mutations`: `users` (sign up/in, tokens, passwords, email verification, API keys per site), `posts` (`addPost` takes `siteId`), `assets`, `sites` (`createSite`, `updateSite`), `tags` (`createTag`, `renameTag`, `deleteTag`), `webhooks` (`createWebhook`, `updateWebhook`, `deleteWebhook`, `rotateWebhookSecret`, `sendTestWebhook`; secret only in `WebhookWithSecret`, header values never returned). `addPost` / `updatePost` accept `tagNames` (omit = keep; missing tags created). Each mutation file defines its own `InputObject` and `From` conversion into the service input.
     -   `subscriptions`: `Subscriptions` plus `on_connection_init`, which handles the WebSocket token handshake.
 -   **`public`**: The public schema.
     -   `queries`: `posts` (`tag` slug filter), `post`, `author`, `tag(slug)`, `tags` (tags with published posts + `postCount`), all scoped to the API key's site (no site argument). `author` is the site persona (`id` = site id).

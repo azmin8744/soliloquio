@@ -4,6 +4,7 @@ import { useSite, useUpdateSite } from "../services/sites/hooks.ts";
 import { SiteForm } from "../components/SiteForm.tsx";
 import ApiKeysSection from "../components/ApiKeysSection.tsx";
 import TagsSection from "../components/TagsSection.tsx";
+import WebhooksSection from "../components/WebhooksSection.tsx";
 import { setLastSite } from "../utils/site_storage.ts";
 import { useEffect, useState } from "preact/hooks";
 
@@ -62,6 +63,8 @@ function Inner({ siteId }: Props) {
       <ApiKeysSection siteId={siteId} />
       <hr class="border-gray-200" />
       <TagsSection siteId={siteId} />
+      <hr class="border-gray-200" />
+      <WebhooksSection siteId={siteId} />
     </div>
   );
 }

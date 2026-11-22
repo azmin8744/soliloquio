@@ -52,6 +52,7 @@ This is a Rust workspace with multiple packages organized by domain:
 - **posts**: User-generated content with markdown support
 - **refresh_tokens**: Multi-device session management
 - **tags** / **post_tags**: Site-scoped tags, many-to-many with posts
+- **webhooks** / **webhook_deliveries**: Site webhooks + delivery outbox (see `docs/webhooks.md`)
 
 ### Key Dependencies
 - **async-graphql**: GraphQL server implementation
@@ -76,6 +77,8 @@ Required environment variables (see `.env` file):
 - `LOG_FORMAT`: `json` for structured JSON output, anything else for pretty (default: `pretty`)
 - `ALLOWED_ORIGINS`: comma-sep origins for main `/` endpoint (default: `http://localhost:8001`)
 - `PUBLIC_CORS_ORIGINS`: comma-sep origins for `/public` endpoint; default `*` (any origin, no credentials)
+- `WEBHOOK_DEBOUNCE_SECONDS`: delay before webhook send after last change (default `30`)
+- `WEBHOOK_ALLOW_PRIVATE_NETWORKS`: `true` allows `http` + private webhook destinations (dev only)
 
 ### Testing
 - Run `cargo test` to execute all tests

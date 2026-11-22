@@ -8,5 +8,6 @@ The goal of this documentation is to help agents and developers quickly understa
 -   [GraphQL](./architecture/graphql.md): API layer and schema definitions.
 -   [Services](./architecture/services.md): Core business logic and validation.
 -   [Models](./architecture/models.md): SeaORM entities generated from the DB schema.
+-   [Webhooks](./webhooks.md): Site webhook events, payload, signature, retries (user-facing).
 -   ... (other layers to be added)
 
