@@ -74,11 +74,11 @@ impl TagDao {
             .map(|_| ())
     }
 
-    pub async fn update(db: &DatabaseConnection, model: ActiveModel) -> Result<Model, DbErr> {
+    pub async fn update<C: ConnectionTrait>(db: &C, model: ActiveModel) -> Result<Model, DbErr> {
         model.update(db).await
     }
 
-    pub async fn delete(db: &DatabaseConnection, id: Uuid) -> Result<DeleteResult, DbErr> {
+    pub async fn delete<C: ConnectionTrait>(db: &C, id: Uuid) -> Result<DeleteResult, DbErr> {
         Entity::delete_by_id(id).exec(db).await
     }
 

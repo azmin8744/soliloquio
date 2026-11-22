@@ -1,6 +1,7 @@
 use crate::sites::{self, SiteError};
 use repositories::{TagModel, TagRepository, TagWithCount};
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr};
+use crate::webhooks::{self, WebhookError};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
 use std::collections::HashMap;
 use std::fmt;
 use uuid::Uuid;
@@ -32,6 +33,12 @@ impl From<SiteError> for TagError {
             SiteError::NotFound => TagError::SiteNotFound,
             e => TagError::Db(e.to_string()),
         }
+    }
+}
+
+impl From<WebhookError> for TagError {
+    fn from(e: WebhookError) -> Self {
+        TagError::Db(e.to_string())
     }
 }
 
@@ -124,12 +131,20 @@ pub async fn rename(
 ) -> Result<TagModel, TagError> {
     let (name, slug) = normalize(name)?;
     let tag = get_owned(db, user_id, id).await?;
-    TagRepository::rename(db, tag, name, slug).await.map_err(db_err)
+    let site_id = tag.site_id;
+    let txn = db.begin().await.map_err(db_err)?;
+    let tag = TagRepository::rename(&txn, tag, name, slug).await.map_err(db_err)?;
+    webhooks::notify_site(&txn, site_id).await?;
+    txn.commit().await.map_err(db_err)?;
+    Ok(tag)
 }
 
 pub async fn delete(db: &DatabaseConnection, user_id: Uuid, id: Uuid) -> Result<Uuid, TagError> {
-    get_owned(db, user_id, id).await?;
-    TagRepository::delete(db, id).await.map_err(db_err)?;
+    let tag = get_owned(db, user_id, id).await?;
+    let txn = db.begin().await.map_err(db_err)?;
+    TagRepository::delete(&txn, id).await.map_err(db_err)?;
+    webhooks::notify_site(&txn, tag.site_id).await?;
+    txn.commit().await.map_err(db_err)?;
     Ok(id)
 }
 

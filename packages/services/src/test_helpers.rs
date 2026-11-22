@@ -33,6 +33,17 @@ pub async fn cleanup_test_user(db: &DatabaseConnection, user_id: Uuid) {
     users::Entity::delete_by_id(user_id).exec(db).await.ok();
 }
 
+/// Deletes user's posts first (posts FKs don't cascade), then user.
+pub async fn cleanup_user_with_posts(db: &DatabaseConnection, user_id: Uuid) {
+    use models::posts;
+    posts::Entity::delete_many()
+        .filter(posts::Column::UserId.eq(user_id))
+        .exec(db)
+        .await
+        .ok();
+    cleanup_test_user(db, user_id).await;
+}
+
 pub fn create_test_token(user: &users::Model) -> crate::authentication::token::Token {
     let token_string = crate::authentication::token::generate_token(user);
     crate::authentication::token::Token::new(token_string)

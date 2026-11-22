@@ -31,13 +31,16 @@ impl WebhookDao {
             .await
     }
 
-    pub async fn list_enabled_by_site<C: ConnectionTrait>(
+    /// Locked `FOR UPDATE`, id order (no deadlock between writers).
+    pub async fn list_enabled_by_site_for_update<C: ConnectionTrait>(
         conn: &C,
         site_id: Uuid,
     ) -> Result<Vec<Model>, DbErr> {
         Entity::find()
             .filter(Column::SiteId.eq(site_id))
             .filter(Column::Enabled.eq(true))
+            .order_by_asc(Column::Id)
+            .lock_exclusive()
             .all(conn)
             .await
     }
