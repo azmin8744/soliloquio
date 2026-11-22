@@ -146,7 +146,7 @@ jobs:
 
 ## Environment variables
 
-| Variable                         | Default | Description                                |
-| -------------------------------- | ------- | ------------------------------------------ |
-| `WEBHOOK_DEBOUNCE_SECONDS`       | `30`    | Delay after the last change before sending |
-| `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `false` | Allow `http` + private destinations (dev)  |
+| Variable                         | Default | Description                                          |
+| -------------------------------- | ------- | ---------------------------------------------------- |
+| `WEBHOOK_DEBOUNCE_SECONDS`       | `30`    | Delay after the last change before sending (max 300) |
+| `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `false` | Allow `http` + private destinations (dev)            |
