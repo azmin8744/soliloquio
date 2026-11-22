@@ -106,6 +106,12 @@ input CreateTagInput {
 	name: String!
 }
 
+input CreateWebhookInput {
+	siteId: UUID!
+	url: String!
+	headers: [WebhookHeaderInput!]! = []
+}
+
 type DbError {
 	message: String!
 }
@@ -127,6 +133,10 @@ type DeletedPost {
 }
 
 type DeletedTag {
+	id: UUID!
+}
+
+type DeletedWebhook {
 	id: UUID!
 }
 
@@ -165,6 +175,20 @@ type Mutations {
 	Detaches from all posts
 	"""
 	deleteTag(input: DeleteTagInput!): TagMutationResult!
+	"""
+	Returns secret once
+	"""
+	createWebhook(input: CreateWebhookInput!): WebhookMutationResult!
+	updateWebhook(input: UpdateWebhookInput!): WebhookMutationResult!
+	deleteWebhook(input: WebhookIdInput!): WebhookMutationResult!
+	"""
+	New secret, old one invalid immediately
+	"""
+	rotateWebhookSecret(input: WebhookIdInput!): WebhookMutationResult!
+	"""
+	Enqueue `ping` for immediate delivery
+	"""
+	sendTestWebhook(input: WebhookIdInput!): WebhookMutationResult!
 }
 
 """
@@ -299,6 +323,14 @@ type Queries {
 	Tags of an owned site, name asc
 	"""
 	tags(siteId: UUID!): [Tag!]!
+	"""
+	Webhooks of an owned site, oldest first
+	"""
+	webhooks(siteId: UUID!): [Webhook!]!
+	"""
+	Recent deliveries of an owned webhook, newest first (max 100)
+	"""
+	webhookDeliveries(webhookId: UUID!, first: Int! = 20): [WebhookDelivery!]!
 }
 
 union RefreshAccessTokenResult = AuthorizedUser | AuthError
@@ -408,6 +440,16 @@ input UpdateUserInput {
 
 union UpdateUserResult = User | ValidationErrorType | AuthError | DbError
 
+input UpdateWebhookInput {
+	id: UUID!
+	url: String
+	enabled: Boolean
+	"""
+	Replaces all custom headers; omit to keep
+	"""
+	headers: [WebhookHeaderInput!]
+}
+
 type User {
 	id: UUID!
 	email: String!
@@ -421,6 +463,57 @@ type ValidationErrorType {
 }
 
 union VerifyEmailResult = EmailVerifySuccess | AuthError | DbError
+
+"""
+Header values are secret: never returned, only names.
+"""
+type Webhook {
+	id: UUID!
+	siteId: UUID!
+	url: String!
+	enabled: Boolean!
+	headerNames: [String!]!
+	createdAt: NaiveDateTime!
+	updatedAt: NaiveDateTime!
+}
+
+type WebhookDelivery {
+	id: UUID!
+	webhookId: UUID!
+	eventType: String!
+	status: WebhookDeliveryStatus!
+	attempts: Int!
+	lastStatusCode: Int
+	lastError: String
+	nextAttemptAt: NaiveDateTime!
+	deliveredAt: NaiveDateTime
+	createdAt: NaiveDateTime!
+}
+
+enum WebhookDeliveryStatus {
+	PENDING
+	SUCCEEDED
+	FAILED
+}
+
+input WebhookHeaderInput {
+	name: String!
+	value: String!
+}
+
+input WebhookIdInput {
+	id: UUID!
+}
+
+union WebhookMutationResult = Webhook | WebhookWithSecret | DeletedWebhook | WebhookDelivery | ValidationErrorType | AuthError | NotFoundError | DbError
+
+"""
+Secret returned only on create / rotate.
+"""
+type WebhookWithSecret {
+	webhook: Webhook!
+	secret: String!
+}
 
 """
 Directs the executor to include this field or fragment only when the `if` argument is true.
