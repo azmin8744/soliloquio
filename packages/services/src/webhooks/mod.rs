@@ -25,7 +25,7 @@ pub const MAX_HEADERS: usize = 5;
 const MAX_HEADER_NAME_LEN: usize = 64;
 const MAX_HEADER_VALUE_LEN: usize = 1024;
 const MAX_RECENT_DELIVERIES: u64 = 100;
-/// Coalesce never delays past first change + this.
+/// Send never delays past first change + this. Also caps env debounce.
 const MAX_DEBOUNCE: Duration = Duration::minutes(5);
 const RESERVED_HEADERS: [&str; 5] =
     ["content-type", "content-length", "host", "connection", "transfer-encoding"];
@@ -43,7 +43,8 @@ impl WebhookConfig {
             .ok()
             .and_then(|v| v.parse::<i64>().ok())
             .filter(|v| *v >= 0)
-            .unwrap_or(30);
+            .unwrap_or(30)
+            .min(MAX_DEBOUNCE.num_seconds());
         let allow_private_networks = std::env::var("WEBHOOK_ALLOW_PRIVATE_NETWORKS")
             .unwrap_or_default()
             .eq_ignore_ascii_case("true");
