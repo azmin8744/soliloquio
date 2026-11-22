@@ -37,8 +37,8 @@ impl SiteRepository {
     }
 
     /// `None` if missing or not owned by `user_id`.
-    pub async fn update(
-        db: &DatabaseConnection,
+    pub async fn update<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
         id: Uuid,
         f: SiteFields,
@@ -56,7 +56,7 @@ impl SiteRepository {
         SiteDao::update(db, am).await.map(Some)
     }
 
-    pub async fn find_by_id(db: &DatabaseConnection, id: Uuid) -> Result<Option<Model>, DbErr> {
+    pub async fn find_by_id<C: ConnectionTrait>(db: &C, id: Uuid) -> Result<Option<Model>, DbErr> {
         SiteDao::find_by_id(db, id).await
     }
 

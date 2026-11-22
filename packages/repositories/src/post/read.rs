@@ -52,8 +52,8 @@ impl PostRepository {
         })
     }
 
-    pub async fn get_post(
-        db: &DatabaseConnection,
+    pub async fn get_post<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
         id: Uuid,
     ) -> Result<Option<Model>, String> {

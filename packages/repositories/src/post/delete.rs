@@ -5,8 +5,8 @@ use sea_orm::*;
 use super::PostRepository;
 
 impl PostRepository {
-    pub async fn delete_post(
-        db: &DatabaseConnection,
+    pub async fn delete_post<C: ConnectionTrait>(
+        db: &C,
         user_id: Uuid,
         id: Uuid,
     ) -> Result<Uuid, String> {

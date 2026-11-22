@@ -17,11 +17,11 @@ impl SiteDao {
         model.insert(conn).await
     }
 
-    pub async fn update(db: &DatabaseConnection, model: ActiveModel) -> Result<Model, DbErr> {
+    pub async fn update<C: ConnectionTrait>(db: &C, model: ActiveModel) -> Result<Model, DbErr> {
         model.update(db).await
     }
 
-    pub async fn find_by_id(db: &DatabaseConnection, id: Uuid) -> Result<Option<Model>, DbErr> {
+    pub async fn find_by_id<C: ConnectionTrait>(db: &C, id: Uuid) -> Result<Option<Model>, DbErr> {
         Entity::find_by_id(id).one(db).await
     }
 
@@ -29,8 +29,8 @@ impl SiteDao {
         Entity::find().filter(Column::Id.is_in(ids)).all(db).await
     }
 
-    pub async fn find_by_id_for_user(
-        db: &DatabaseConnection,
+    pub async fn find_by_id_for_user<C: ConnectionTrait>(
+        db: &C,
         id: Uuid,
         user_id: Uuid,
     ) -> Result<Option<Model>, DbErr> {
