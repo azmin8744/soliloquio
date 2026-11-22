@@ -126,3 +126,35 @@ create table post_tags (
     primary key (post_id, tag_id)
 );
 create index idx_post_tags_tag on post_tags (tag_id, post_id);
+
+create table webhooks (
+    id uuid primary key default gen_random_uuid(),
+    site_id uuid not null,
+    url text not null,
+    secret text not null,
+    enabled boolean not null default true,
+    headers jsonb not null default '[]',
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null
+);
+create index idx_webhooks_site on webhooks(site_id);
+alter table webhooks add constraint fk_webhooks_site foreign key (site_id) references sites (id) on delete cascade;
+
+create type webhook_delivery_status as enum ('pending', 'succeeded', 'failed');
+
+create table webhook_deliveries (
+    id uuid primary key default gen_random_uuid(),
+    webhook_id uuid not null,
+    event_type text not null,
+    payload jsonb not null,
+    status webhook_delivery_status not null default 'pending',
+    attempts integer not null default 0,
+    next_attempt_at timestamp not null,
+    last_status_code integer,
+    last_error text,
+    delivered_at timestamp,
+    created_at timestamp default current_timestamp not null
+);
+create index idx_webhook_deliveries_due on webhook_deliveries(next_attempt_at) where status = 'pending';
+create index idx_webhook_deliveries_webhook on webhook_deliveries(webhook_id, created_at desc);
+alter table webhook_deliveries add constraint fk_webhook_deliveries_webhook foreign key (webhook_id) references webhooks (id) on delete cascade;
