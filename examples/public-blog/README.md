@@ -4,7 +4,7 @@ Minimal read-only blog frontend for the Soliloquio public API. Fork it and
 customize.
 
 Astro (SSR, `@astrojs/node` standalone) + Tailwind CSS. Pure `.astro`
-components: zero client-side JavaScript.
+components: zero client-side JavaScript. Supports RSS 2.0 (`/rss.xml`).
 
 ## Prerequisites
 
@@ -40,7 +40,7 @@ Read at **runtime** via `process.env` on each request, never at build time.
 | `PUBLIC_API_URL` | yes      | `http://localhost:8000/public` | public GraphQL endpoint     |
 | `PUBLIC_API_KEY` | yes      | —                              | `slq_...`                   |
 | `SITE_TITLE`     | yes      | `Blog`                         | `<title>`, OG tags, footer  |
-| `SITE_URL`       | no       | —                              | `og:url` base               |
+| `SITE_URL`       | no       | —                              | `og:url` base; enables RSS  |
 | `POSTS_PER_PAGE` | no       | `10`                           | clamped to 1..100           |
 | `PORT`           | no       | `3000`                         | server port                 |
 | `HOST`           | no       | `localhost` (`0.0.0.0` Docker) | bind address (built server) |
@@ -58,9 +58,26 @@ Read at **runtime** via `process.env` on each request, never at build time.
 | `/?page=N`      | post list, paginated                      |
 | `/posts/[slug]` | post by slug; a UUID param looks up by id |
 | `/tags/[slug]`  | posts with tag, paginated (`?page=N`)     |
+| `/rss.xml`      | RSS 2.0 feed (needs `SITE_URL`, else 404) |
 | anything else   | 404 page (real 404 status)                |
 
 Posts without a slug link to `/posts/<id>`.
+
+### RSS feed
+
+RSS 2.0 only (no Atom / JSON Feed), via
+[`@astrojs/rss`](https://docs.astro.build/en/recipes/rss/).
+
+- Latest 20 posts by first publish date, **full content**
+  (`<content:encoded>`), tags as `<category>`
+- Channel description: author bio (fallback `<name>'s blog`, then
+  `SITE_TITLE`)
+- Needs `SITE_URL`: feed links must be absolute. Unset → `/rss.xml` 404s and
+  no autodiscovery `<link>` is emitted
+- `Cache-Control: public, max-age=300`
+- Code: `src/pages/rss.xml.ts`, `src/lib/feed.ts`
+- SSG: prerendered to `dist/rss.xml` at build; response headers are then
+  up to your host
 
 ## Customization
 
