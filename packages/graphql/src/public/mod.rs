@@ -17,7 +17,7 @@ pub fn build_public_schema(db: DatabaseConnection, markdown_cache: MarkdownCache
     let max_complexity = std::env::var("PUBLIC_MAX_COMPLEXITY")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(200_usize);
+        .unwrap_or(1000_usize);
     let max_depth = std::env::var("PUBLIC_MAX_DEPTH")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -25,7 +25,7 @@ pub fn build_public_schema(db: DatabaseConnection, markdown_cache: MarkdownCache
     let budget = std::env::var("PUBLIC_COMPLEXITY_BUDGET")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(2000_usize);
+        .unwrap_or(10000_usize);
     let window_secs = std::env::var("PUBLIC_COMPLEXITY_WINDOW_SECS")
         .ok()
         .and_then(|v| v.parse().ok())
