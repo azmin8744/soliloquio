@@ -1,5 +1,9 @@
 import { env } from "@/lib/env.ts";
-import { request, resolveAssetUrl } from "@/lib/graphql.ts";
+import {
+  request,
+  resolveAssetUrl,
+  resolveContentAssets,
+} from "@/lib/graphql.ts";
 import type {
   PostConnection,
   PrevNextPost,
@@ -10,8 +14,20 @@ import type {
 } from "@/lib/types.ts";
 
 const GET_POSTS_QUERY = `
-  query GetPosts($page: Int, $first: Int, $tag: String) {
-    posts(page: $page, first: $first, tag: $tag) {
+  query GetPosts(
+    $page: Int
+    $first: Int
+    $tag: String
+    $sortBy: PublicPostSortBy
+    $sortDirection: SortDirection
+  ) {
+    posts(
+      page: $page
+      first: $first
+      tag: $tag
+      sortBy: $sortBy
+      sortDirection: $sortDirection
+    ) {
       pageInfo {
         hasNextPage
         hasPreviousPage
@@ -182,7 +198,7 @@ export function mapPost(p: RawPost, apiUrl: string): PublicPost {
     description: p.description ?? null,
     slug: p.slug ?? null,
     cover_image: resolveAssetUrl(p.coverImage ?? null, apiUrl),
-    content: p.content ?? "",
+    content: resolveContentAssets(p.content ?? "", apiUrl),
     first_published_at: p.firstPublishedAt ?? null,
     created_at: p.createdAt ?? "",
     updated_at: p.updatedAt ?? "",
@@ -197,11 +213,22 @@ export async function getPosts({
   page,
   first,
   tag,
-}: { page?: number; first?: number; tag?: string } = {}): Promise<PostConnection> {
+  sortBy,
+  sortDirection,
+}: {
+  page?: number;
+  first?: number;
+  tag?: string;
+  // backend default: CREATED_AT DESC
+  sortBy?: "CREATED_AT" | "UPDATED_AT" | "TITLE" | "FIRST_PUBLISHED_AT";
+  sortDirection?: "ASC" | "DESC";
+} = {}): Promise<PostConnection> {
   const data = await request<{ posts: RawConnection }>(GET_POSTS_QUERY, {
     page,
     first,
     tag,
+    sortBy,
+    sortDirection,
   });
   const { apiUrl } = env();
   return {

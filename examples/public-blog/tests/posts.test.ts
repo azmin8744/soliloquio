@@ -10,8 +10,8 @@ import {
   postLookupVars,
   tagHref,
 } from "@/lib/posts.ts";
-import { resolveAssetUrl } from "@/lib/graphql.ts";
-import { parsePage } from "@/lib/format.ts";
+import { resolveAssetUrl, resolveContentAssets } from "@/lib/graphql.ts";
+import { parsePage, siteDescription } from "@/lib/format.ts";
 import { env } from "@/lib/env.ts";
 
 const UUID = "0198c3a2-7b1e-7c3d-9f00-123456789abc";
@@ -77,6 +77,29 @@ describe("getPosts / getTags", () => {
     expect(conn.nodes[0].tags).toEqual([{ name: "Rust", slug: "rust" }]);
   });
 
+  test("passes sort vars", async () => {
+    vi.stubEnv("PUBLIC_API_KEY", "slq_test");
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        data: {
+          posts: {
+            pageInfo: { hasNextPage: false, hasPreviousPage: false },
+            nodes: [],
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+
+    await getPosts({ sortBy: "FIRST_PUBLISHED_AT", sortDirection: "DESC" });
+
+    const init = fetchFn.mock.calls[0][1]!;
+    expect(JSON.parse(init.body as string).variables).toEqual({
+      sortBy: "FIRST_PUBLISHED_AT",
+      sortDirection: "DESC",
+    });
+  });
+
   test("getTags maps postCount", async () => {
     vi.stubEnv("PUBLIC_API_KEY", "slq_test");
     vi.stubGlobal(
@@ -131,6 +154,19 @@ describe("byPostCount", () => {
   });
 });
 
+describe("siteDescription", () => {
+  const author = { id: "", display_name: null, bio: null };
+  test("bio > name > title", () => {
+    expect(
+      siteDescription({ ...author, bio: "hi", display_name: "A" }, "T"),
+    ).toBe("hi");
+    expect(siteDescription({ ...author, display_name: "A" }, "T")).toBe(
+      "A's blog",
+    );
+    expect(siteDescription(author, "T")).toBe("T");
+  });
+});
+
 describe("parsePage", () => {
   test.each([
     [null, 1],
@@ -158,6 +194,19 @@ describe("resolveAssetUrl", () => {
   test("relative -> api origin", () => {
     expect(resolveAssetUrl("/uploads/x.png", API)).toBe(
       "http://api.test:8000/uploads/x.png",
+    );
+  });
+});
+
+describe("resolveContentAssets", () => {
+  test("root-relative /assets src/href -> api origin; others kept", () => {
+    const html =
+      '<p><img src="/assets/a/small.webp" alt="x"> <a href=\'/assets/b.webp\'>b</a>' +
+      ' <img src="https://cdn/assets/c.webp"> <a href="/posts/p">p</a> /assets/d</p>';
+    expect(resolveContentAssets(html, API)).toBe(
+      '<p><img src="http://api.test:8000/assets/a/small.webp" alt="x">' +
+        " <a href='http://api.test:8000/assets/b.webp'>b</a>" +
+        ' <img src="https://cdn/assets/c.webp"> <a href="/posts/p">p</a> /assets/d</p>',
     );
   });
 });

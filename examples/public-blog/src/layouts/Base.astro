@@ -8,7 +8,7 @@ interface Props {
 }
 
 const { title } = Astro.props;
-const { siteTitle } = env();
+const { siteTitle, siteUrl } = env();
 ---
 
 <html lang="en">
@@ -16,6 +16,14 @@ const { siteTitle } = env();
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
+    {siteUrl && (
+      <link
+        rel="alternate"
+        type="application/rss+xml"
+        title={siteTitle}
+        href={`${siteUrl}/rss.xml`}
+      />
+    )}
     <slot name="head" />
   </head>
   <body class="bg-white text-gray-900">

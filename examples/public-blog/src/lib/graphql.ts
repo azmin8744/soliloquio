@@ -37,3 +37,11 @@ export function resolveAssetUrl(
   if (coverImage.startsWith("http")) return coverImage;
   return `${new URL(apiUrl).origin}${coverImage}`;
 }
+
+// backend serves uploads at /assets/<key>; editor inserts root-relative
+const CONTENT_ASSET_RE = /(\s(?:src|href)=["'])\/assets\//g;
+
+/** Root-relative /assets/ src/href in post html -> api origin. */
+export function resolveContentAssets(html: string, apiUrl: string): string {
+  return html.replace(CONTENT_ASSET_RE, `$1${new URL(apiUrl).origin}/assets/`);
+}
