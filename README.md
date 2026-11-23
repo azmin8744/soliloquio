@@ -20,7 +20,7 @@ Write and publish posts in markdown. Expose them through a public API so any fro
 
 ```sh
 # 1. Start PostgreSQL + MailCatcher
-docker-compose up -d
+docker compose up -d
 
 # 2. Configure environment
 cp .env.example .env
@@ -56,7 +56,11 @@ cp .env.example .env
 docker compose -f compose.prod.yml up -d --build
 ```
 
-Publishes backend on `BACKEND_PORT` (default `8000`) and frontend on `FRONTEND_PORT` (default `3000`).
+Publishes backend on `BACKEND_PORT` (default `8000`) and frontend on `FRONTEND_PORT` (default `3000`). Backend port exposes GraphiQL + `/graphql` on all interfaces (bypasses ufw); put it behind a reverse proxy.
+
+`.env` notes:
+- `DATABASE_URL` host must be `database` (e.g. `postgres://postgres:<POSTGRES_PASSWORD>@database:5432/soliloquio`); password must match `POSTGRES_PASSWORD`
+- `ALLOWED_ORIGINS` and `APP_BASE_URL` must match public frontend URL
 
 ### Migration
 
