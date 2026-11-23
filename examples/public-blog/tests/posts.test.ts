@@ -10,7 +10,7 @@ import {
   postLookupVars,
   tagHref,
 } from "@/lib/posts.ts";
-import { resolveAssetUrl } from "@/lib/graphql.ts";
+import { resolveAssetUrl, resolveContentAssets } from "@/lib/graphql.ts";
 import { parsePage, siteDescription } from "@/lib/format.ts";
 import { env } from "@/lib/env.ts";
 
@@ -194,6 +194,19 @@ describe("resolveAssetUrl", () => {
   test("relative -> api origin", () => {
     expect(resolveAssetUrl("/uploads/x.png", API)).toBe(
       "http://api.test:8000/uploads/x.png",
+    );
+  });
+});
+
+describe("resolveContentAssets", () => {
+  test("root-relative /assets src/href -> api origin; others kept", () => {
+    const html =
+      '<p><img src="/assets/a/small.webp" alt="x"> <a href=\'/assets/b.webp\'>b</a>' +
+      ' <img src="https://cdn/assets/c.webp"> <a href="/posts/p">p</a> /assets/d</p>';
+    expect(resolveContentAssets(html, API)).toBe(
+      '<p><img src="http://api.test:8000/assets/a/small.webp" alt="x">' +
+        " <a href='http://api.test:8000/assets/b.webp'>b</a>" +
+        ' <img src="https://cdn/assets/c.webp"> <a href="/posts/p">p</a> /assets/d</p>',
     );
   });
 });

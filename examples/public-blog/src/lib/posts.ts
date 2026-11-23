@@ -1,5 +1,9 @@
 import { env } from "@/lib/env.ts";
-import { request, resolveAssetUrl } from "@/lib/graphql.ts";
+import {
+  request,
+  resolveAssetUrl,
+  resolveContentAssets,
+} from "@/lib/graphql.ts";
 import type {
   PostConnection,
   PrevNextPost,
@@ -194,7 +198,7 @@ export function mapPost(p: RawPost, apiUrl: string): PublicPost {
     description: p.description ?? null,
     slug: p.slug ?? null,
     cover_image: resolveAssetUrl(p.coverImage ?? null, apiUrl),
-    content: p.content ?? "",
+    content: resolveContentAssets(p.content ?? "", apiUrl),
     first_published_at: p.firstPublishedAt ?? null,
     created_at: p.createdAt ?? "",
     updated_at: p.updatedAt ?? "",
