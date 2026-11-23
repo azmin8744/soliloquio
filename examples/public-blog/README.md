@@ -76,8 +76,8 @@ RSS 2.0 only (no Atom / JSON Feed), via
   no autodiscovery `<link>` is emitted
 - `Cache-Control: public, max-age=300`
 - Code: `src/pages/rss.xml.ts`, `src/lib/feed.ts`
-- SSG: prerendered to `dist/rss.xml` at build; response headers are then
-  up to your host
+- SSG (see guide below): prerendered to `dist/rss.xml` at build, so
+  `SITE_URL` must be set at build time; response headers are up to your host
 
 ## Customization
 
@@ -136,7 +136,9 @@ To pre-render to static HTML instead:
    add `src/pages/page/[page].astro` with `getStaticPaths()` returning
    `1..totalPages`, read `Astro.params.page`, and change the links in
    `Pagination.astro` from `/?page=N` to `/page/N`.
-5. Rebuild + redeploy on publish (e.g. CI job triggered by a webhook).
+5. RSS: `src/pages/rss.xml.ts` prerenders as-is; set `SITE_URL` at build
+   (unset -> no `dist/rss.xml`; build still succeeds).
+6. Rebuild + redeploy on publish (e.g. CI job triggered by a webhook).
 
 Mixed: keep SSR and add `export const prerender = true` to individual pages
 that don't depend on request data.
