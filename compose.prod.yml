@@ -13,11 +13,27 @@ services:
       timeout: 5s
       retries: 10
 
+  # applies schema.sql on every `up`; drops skipped by default
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.migrate
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${DB_NAME:-soliloquio}
+    depends_on:
+      database:
+        condition: service_healthy
+
   backend:
     build: .
     depends_on:
       database:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./uploads:/app/uploads
     environment:
