@@ -10,8 +10,20 @@ import type {
 } from "@/lib/types.ts";
 
 const GET_POSTS_QUERY = `
-  query GetPosts($page: Int, $first: Int, $tag: String) {
-    posts(page: $page, first: $first, tag: $tag) {
+  query GetPosts(
+    $page: Int
+    $first: Int
+    $tag: String
+    $sortBy: PublicPostSortBy
+    $sortDirection: SortDirection
+  ) {
+    posts(
+      page: $page
+      first: $first
+      tag: $tag
+      sortBy: $sortBy
+      sortDirection: $sortDirection
+    ) {
       pageInfo {
         hasNextPage
         hasPreviousPage
@@ -197,11 +209,22 @@ export async function getPosts({
   page,
   first,
   tag,
-}: { page?: number; first?: number; tag?: string } = {}): Promise<PostConnection> {
+  sortBy,
+  sortDirection,
+}: {
+  page?: number;
+  first?: number;
+  tag?: string;
+  // backend default: CREATED_AT DESC
+  sortBy?: "CREATED_AT" | "UPDATED_AT" | "TITLE" | "FIRST_PUBLISHED_AT";
+  sortDirection?: "ASC" | "DESC";
+} = {}): Promise<PostConnection> {
   const data = await request<{ posts: RawConnection }>(GET_POSTS_QUERY, {
     page,
     first,
     tag,
+    sortBy,
+    sortDirection,
   });
   const { apiUrl } = env();
   return {

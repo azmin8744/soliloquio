@@ -1,4 +1,4 @@
-import type { PublicPost } from "@/lib/types.ts";
+import type { PublicAuthor, PublicPost } from "@/lib/types.ts";
 
 // graphql Int is 32-bit; larger -> backend error -> 500
 const MAX_PAGE = 2147483647;
@@ -26,4 +26,12 @@ export function excerpt(post: PublicPost): string {
       .replace(/\s+/g, " ")
       .trim();
   return source.length > 240 ? source.slice(0, 240).trimEnd() + "…" : source;
+}
+
+/** Site blurb: author bio, else "<name>'s blog", else site title. */
+export function siteDescription(author: PublicAuthor, siteTitle: string): string {
+  return (
+    author.bio ??
+    (author.display_name ? `${author.display_name}'s blog` : siteTitle)
+  );
 }
