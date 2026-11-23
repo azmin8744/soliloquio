@@ -4,9 +4,12 @@ import type { PublicPost } from "@/lib/types.ts";
 
 export const FEED_SIZE = 20;
 
-// NaiveDateTime (no tz) is UTC
-export function utcDate(naive: string): Date {
-  return new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(naive) ? naive : `${naive}Z`);
+// NaiveDateTime (no tz) is UTC. invalid -> undefined (else rss() throws)
+export function utcDate(naive: string): Date | undefined {
+  const d = new Date(
+    /(?:Z|[+-]\d{2}:?\d{2})$/.test(naive) ? naive : `${naive}Z`,
+  );
+  return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
 /** Full-content RSS item; link relative (rss() resolves against site). */

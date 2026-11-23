@@ -28,12 +28,16 @@ const post: PublicPost = {
 
 describe("utcDate", () => {
   test("naive -> utc, explicit tz kept", () => {
-    expect(utcDate("2026-11-01T09:30:00").toISOString()).toBe(
+    expect(utcDate("2026-11-01T09:30:00")?.toISOString()).toBe(
       "2026-11-01T09:30:00.000Z",
     );
-    expect(utcDate("2026-11-01T09:30:00+09:00").toISOString()).toBe(
+    expect(utcDate("2026-11-01T09:30:00+09:00")?.toISOString()).toBe(
       "2026-11-01T00:30:00.000Z",
     );
+  });
+
+  test("invalid -> undefined", () => {
+    expect(utcDate("garbage")).toBeUndefined();
   });
 });
 

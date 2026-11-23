@@ -21,7 +21,7 @@ const { siteTitle, siteUrl } = env();
         rel="alternate"
         type="application/rss+xml"
         title={siteTitle}
-        href="/rss.xml"
+        href={`${siteUrl}/rss.xml`}
       />
     )}
     <slot name="head" />
