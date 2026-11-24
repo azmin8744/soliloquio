@@ -20,7 +20,7 @@ Write and publish posts in markdown. Expose them through a public API so any fro
 
 ```sh
 # 1. Start PostgreSQL + MailCatcher
-docker-compose up -d
+docker compose up -d
 
 # 2. Configure environment
 cp .env.example .env
@@ -48,22 +48,26 @@ GraphiQL IDE is available at http://localhost:8000.
 
 ## Production deployment
 
+`compose.prod.yml` is a sample: it builds all images from source.
+
 ```sh
 cp .env.example .env
 # Edit .env for production values (see Environment variables below)
-docker-compose -f compose.prod.yml up -d
+docker compose -f compose.prod.yml up -d --build
 ```
+
+Publishes backend on `BACKEND_PORT` (default `8000`) and frontend on `FRONTEND_PORT` (default `3000`). Backend port exposes GraphiQL + `/graphql` on all interfaces (bypasses ufw); put it behind a reverse proxy.
+
+`.env` notes:
+- `DATABASE_URL` host must be `database` (e.g. `postgres://postgres:<POSTGRES_PASSWORD>@database:5432/soliloquio`); password must match `POSTGRES_PASSWORD`
+- `ALLOWED_ORIGINS` and `APP_BASE_URL` must match public frontend URL
 
 ### Migration
 
-The `migrate` image (`Dockerfile.migrate`) applies `schema.sql` with psqldef. Build it locally, then run it on the compose network (`<project>_default`, see `docker network ls`):
+The `migrate` service (`Dockerfile.migrate`) applies `schema.sql` with psqldef. It runs on every `up`, and backend starts only after it succeeds. Run it by hand to preview or pass extra args:
 
 ```sh
-docker build -f Dockerfile.migrate -t soliloquio-migrate .
-docker run --rm --network soliloquio_default --env-file .env \
-  soliloquio-migrate migrate --dry-run   # preview
-docker run --rm --network soliloquio_default --env-file .env \
-  soliloquio-migrate migrate
+docker compose -f compose.prod.yml run --rm migrate migrate --dry-run
 ```
 
 Env: `POSTGRES_PASSWORD` (required), `DB_HOST` (default `database`), `DB_PORT` (`5432`), `DB_USER` (`postgres`), `DB_NAME` (`soliloquio`). Extra args go to psqldef.
@@ -71,8 +75,7 @@ Env: `POSTGRES_PASSWORD` (required), `DB_HOST` (default `database`), `DB_PORT` (
 Destructive changes (DROP COLUMN/INDEX) are skipped unless enabled. Bare `--enable-drop` also drops extensions and the postgis `topology` trigger, so scope it (preview with `--dry-run` first):
 
 ```sh
-docker run --rm --network soliloquio_default --env-file .env \
-  registry.example.com/soliloquio/soliloquio/migrate migrate \
+docker compose -f compose.prod.yml run --rm migrate migrate \
   --enable-drop --skip-extension --config-inline 'target_schema: public' --dry-run
 ```
 

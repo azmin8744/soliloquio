@@ -1,8 +1,10 @@
 # Migration image: psqldef + schema.sql
 FROM debian:trixie-slim AS psqldef
+ARG PSQLDEF_VERSION=v3.11.30
+ARG TARGETARCH=amd64
 RUN apt-get update && apt-get install -y wget ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /dl
-RUN wget -O - https://github.com/sqldef/sqldef/releases/latest/download/psqldef_linux_amd64.tar.gz \
+RUN wget -O - https://github.com/sqldef/sqldef/releases/download/${PSQLDEF_VERSION}/psqldef_linux_${TARGETARCH}.tar.gz \
   | tar xvz
 
 FROM debian:trixie-slim AS runtime

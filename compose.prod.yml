@@ -1,6 +1,7 @@
 services:
   database:
     image: paradedb/paradedb:0.22.5
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -13,11 +14,28 @@ services:
       timeout: 5s
       retries: 10
 
-  backend:
-    build: .
+  # applies schema.sql on every `up`; drops skipped by default
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.migrate
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${DB_NAME:-soliloquio}
     depends_on:
       database:
         condition: service_healthy
+
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./uploads:/app/uploads
     environment:
@@ -29,10 +47,14 @@ services:
       BIND_ADDR: 0.0.0.0:8000
       SECURE_COOKIES: "true"
       LOG_FORMAT: json
+      RUST_LOG: ${RUST_LOG:-info}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
       PUBLIC_CORS_ORIGINS: ${PUBLIC_CORS_ORIGINS:-*}
       PUBLIC_MAX_COMPLEXITY: ${PUBLIC_MAX_COMPLEXITY:-1000}
+      PUBLIC_MAX_DEPTH: ${PUBLIC_MAX_DEPTH:-5}
       PUBLIC_COMPLEXITY_BUDGET: ${PUBLIC_COMPLEXITY_BUDGET:-10000}
+      PUBLIC_COMPLEXITY_WINDOW_SECS: ${PUBLIC_COMPLEXITY_WINDOW_SECS:-60}
+      WEBHOOK_DEBOUNCE_SECONDS: ${WEBHOOK_DEBOUNCE_SECONDS:-30}
       SINGLE_USER_MODE: ${SINGLE_USER_MODE:-false}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
@@ -43,6 +65,7 @@ services:
 
   frontend:
     build: ./client
+    restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-3000}:8000"
     environment:
