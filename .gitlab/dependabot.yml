@@ -1,0 +1,30 @@
+# dependabot-gitlab standalone; run by scheduled pipeline (see .gitlab-ci.yml)
+# schedule.* ignored in standalone; required key only
+version: 2
+updates:
+  - name: cargo
+    package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: daily
+    labels: [dependencies, rust]
+    groups:
+      non-major:
+        update-types: [minor, patch]
+
+  - name: npm
+    package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: daily
+    labels: [dependencies, javascript]
+    groups:
+      non-major:
+        update-types: [minor, patch]
+
+  - name: docker
+    package-ecosystem: docker
+    directories: [/, /client]
+    schedule:
+      interval: daily
+    labels: [dependencies, docker]

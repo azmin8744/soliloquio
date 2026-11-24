@@ -1,6 +1,7 @@
 stages:
   - test
   - build
+  - dependabot
 
 variables:
   DOCKER_DRIVER: overlay2
@@ -125,3 +126,62 @@ check:frontend:
     - pnpm test
     - pnpm build
 
+# dependabot-gitlab standalone via dbot CLI (DinD)
+# copied from dependabot-standalone template 7.13.0
+# run: pipeline schedule w/ DEPENDABOT=true; config: .gitlab/dependabot.yml
+.dependabot:
+  stage: dependabot
+  image: node:26-alpine3.23
+  services:
+    - name: docker:29.9-dind
+      alias: docker
+  rules:
+    - if: $DEPENDENCY_UPDATES_DISABLED
+      when: never
+    - if: '$CI_PIPELINE_SOURCE =~ /schedule|api|web/ && $DEPENDABOT == "true"'
+  variables:
+    DBOT_CLI_VERSION: 0.4.0
+    DBOT_VERSION: 7.12.0-alpha.1
+    FF_USE_FASTZIP: "true"
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    GIT_STRATEGY: none
+    NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
+    PACKAGE_MANAGER: $CI_JOB_NAME
+    CONFIG_ENTRY_NAME: $CI_JOB_NAME
+    DEPENDABOT_GITLAB_URL: $CI_SERVER_URL
+    DEPENDABOT_LOG_PATH: $CI_PROJECT_DIR/logs
+    DEPENDABOT_CORE_IMAGE: andrcuns/dependabot-gitlab:$DBOT_VERSION
+    DEPENDABOT_UPDATER_IMAGE: andrcuns/dependabot-gitlab-${PACKAGE_MANAGER}:$DBOT_VERSION
+    DEPENDABOT_LOG_LEVEL: info
+    DEPENDABOT_CACHE_TTL: "24"
+    DEPENDABOT_MERGE_REQUEST_TIMEOUT: "90"
+    DEPENDABOT_CACHE_KEY: dependabot-$DBOT_VERSION-${PACKAGE_MANAGER}
+  script:
+    - |
+      npx dbot-gitlab@${DBOT_CLI_VERSION} update "${DEPENDENCY}" \
+        --project-name "${CI_PROJECT_PATH}" \
+        --package-ecosystem "${PACKAGE_MANAGER}" \
+        --config-name "${CONFIG_ENTRY_NAME}" \
+        --color
+  cache:
+    - key: $DEPENDABOT_CACHE_KEY
+      paths:
+        - .dbot-gitlab/cache
+    - key: npx-$DBOT_CLI_VERSION
+      paths:
+        - $NPM_CONFIG_CACHE
+  artifacts:
+    when: always
+    paths:
+      - $CI_PROJECT_DIR/logs
+
+# job name = ecosystem = dependabot.yml entry name
+cargo:
+  extends: .dependabot
+
+npm:
+  extends: .dependabot
+
+docker:
+  extends: .dependabot
