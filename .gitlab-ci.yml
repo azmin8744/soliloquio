@@ -97,6 +97,40 @@ build:frontend:
         --push \
         ./client
 
+check:backend:
+  stage: test
+  image: rust:1-slim-trixie
+  services:
+    - name: paradedb/paradedb:0.22.5
+      alias: postgres
+  rules:
+    - !reference [.skip_schedule, rules]
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - Cargo.toml
+        - Cargo.lock
+        - schema.sql
+        - src/**/*
+        - packages/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    POSTGRES_PASSWORD: password
+    POSTGRES_DB: soliloquio
+    DATABASE_URL: postgres://postgres:password@postgres:5432/soliloquio
+    CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  cache:
+    key:
+      files:
+        - Cargo.lock
+    paths:
+      - .cargo/registry
+      - target
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev postgresql-client
+    - PGPASSWORD=$POSTGRES_PASSWORD psql -h postgres -U postgres -v ON_ERROR_STOP=1 $POSTGRES_DB < schema.sql
+  script:
+    - cargo test --workspace
+
 check:frontend:
   stage: test
   image: node:24-slim

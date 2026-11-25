@@ -2,11 +2,9 @@ use models::posts;
 use sea_orm::*;
 use uuid::Uuid;
 
-const DATABASE_URL: &str = "postgres://postgres:password@localhost:5432/soliloquio";
-
 pub async fn setup_test_db() -> DatabaseConnection {
     dotenvy::dotenv().ok();
-    Database::connect(DATABASE_URL)
+    Database::connect(std::env::var("DATABASE_URL").expect("DATABASE_URL not set"))
         .await
         .expect("Failed to connect to test database")
 }
