@@ -117,6 +117,10 @@ check:backend:
     POSTGRES_PASSWORD: password
     POSTGRES_DB: soliloquio
     DATABASE_URL: postgres://postgres:password@postgres:5432/soliloquio
+    TOKEN_SECRET: ci-test-secret
+    TOKEN_EXPIRATION_SECONDS: "3600"
+    REFRESH_TOKEN_EXPIRATION_DAYS: "7"
+    HOST_NAME: localhost
     CARGO_HOME: $CI_PROJECT_DIR/.cargo
   cache:
     key:
