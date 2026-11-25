@@ -6,10 +6,10 @@ edition = "2024"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-mockall = "0.14.0"
+mockall = "0.15.0"
 uuid = { version = "1.9.1", features = [ "v4", "fast-rng", "macro-diagnostics" ]}
 chrono = { version = "0.4.44" }
-jsonwebtoken = { version = "10.0.0", features = ["use_pem", "rust_crypto"] }
+jsonwebtoken = { version = "11.1.0", features = ["use_pem", "rust_crypto"] }
 repositories = { path = "../repositories" }
 url = "2"
 serde_json = "1.0"
@@ -24,7 +24,7 @@ argon2 = { version = "0.5.3", features = ["default"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 hmac = "0.13"
 hex = "0.4"
-rand = "0.9"
+rand = "0.10"
 tokio = { version = "1", features = ["net", "time", "rt"] }
 
 [dev-dependencies]
