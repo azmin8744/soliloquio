@@ -20,7 +20,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@astrojs/node": "11.1.7",
+    "@astrojs/node": "11.1.12",
     "@astrojs/preact": "6.0.6",
     "@preact/signals": "2.11.3",
     "@tanstack/react-query": "5.104.2",
