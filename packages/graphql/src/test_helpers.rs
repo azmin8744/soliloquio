@@ -43,15 +43,10 @@ pub async fn create_test_user_with_password(
     email: &str,
     password: &str,
 ) -> users::Model {
-    use argon2::{
-        password_hash::{rand_core::OsRng, PasswordHasher, SaltString},
-        Argon2,
-    };
+    use argon2::{password_hash::PasswordHasher, Argon2};
 
-    let salt = SaltString::generate(&mut OsRng);
-    let argon2 = Argon2::default();
-    let password_hash = argon2
-        .hash_password(password.as_bytes(), &salt)
+    let password_hash = Argon2::default()
+        .hash_password(password.as_bytes())
         .unwrap()
         .to_string();
 
