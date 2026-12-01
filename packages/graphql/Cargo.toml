@@ -16,7 +16,7 @@ services = { path = "../services" }
 futures-util = "0.3.0"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-base64 = { version = "^0.22.1" }
+base64 = { version = "^0.23.1" }
 pulldown-cmark = "0.13"
 dashmap = "6.1"
 tracing = "0.1"
@@ -25,5 +25,5 @@ tokio = { version = "1", features = ["rt"] }
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 dotenvy = "0.15"
-jsonwebtoken = { version = "10.0.0", features = ["use_pem", "rust_crypto"] }
+jsonwebtoken = { version = "11.1.0", features = ["use_pem", "rust_crypto"] }
 argon2 = { version = "0.6.0", features = ["default"] }

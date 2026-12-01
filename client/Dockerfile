@@ -1,4 +1,4 @@
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /app
@@ -12,7 +12,7 @@ RUN pnpm build
 FROM base AS prod-deps
 RUN pnpm install --prod --frozen-lockfile
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 # tini as pid 1 so SIGTERM stops node
 RUN apt-get update && apt-get install -y --no-install-recommends tini \
   && rm -rf /var/lib/apt/lists/*
