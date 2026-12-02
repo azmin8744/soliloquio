@@ -60,7 +60,7 @@ impl WebhookDeliveryDao {
         );
         // enum column can't decode from raw rows → re-fetch by id
         let ids: Vec<Uuid> = conn
-            .query_all(stmt)
+            .query_all_raw(stmt)
             .await?
             .iter()
             .map(|r| r.try_get("", "id"))
