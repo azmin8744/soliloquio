@@ -1,8 +1,8 @@
 FROM node:26-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
+# node 25+ ships w/o corepack; install pnpm ver from packageManager
+RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 
 FROM base AS build
 RUN pnpm install --frozen-lockfile
