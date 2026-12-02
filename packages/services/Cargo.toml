@@ -6,25 +6,25 @@ edition = "2024"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-mockall = "0.14.0"
+mockall = "0.15.0"
 uuid = { version = "1.9.1", features = [ "v4", "fast-rng", "macro-diagnostics" ]}
 chrono = { version = "0.4.44" }
-jsonwebtoken = { version = "10.0.0", features = ["use_pem", "rust_crypto"] }
+jsonwebtoken = { version = "11.1.0", features = ["use_pem", "rust_crypto"] }
 repositories = { path = "../repositories" }
 url = "2"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 sea-orm = { version = "^2.0.4", features = [ "sqlx-postgres", "runtime-async-std-native-tls", "macros" ] }
 sha2 = "0.11"
-base64 = "0.22"
+base64 = "0.23"
 tracing = "0.1"
 lettre = { version = "0.11", default-features = false, features = ["tokio1", "smtp-transport", "builder", "native-tls", "tokio1-native-tls"] }
 image = { version = "0.25", features = ["webp"] }
-argon2 = { version = "0.5.3", features = ["default"] }
+argon2 = { version = "0.6.0", features = ["default"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 hmac = "0.13"
 hex = "0.4"
-rand = "0.9"
+rand = "0.10"
 tokio = { version = "1", features = ["net", "time", "rt"] }
 
 [dev-dependencies]

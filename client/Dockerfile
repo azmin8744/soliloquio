@@ -1,8 +1,8 @@
-FROM node:24-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+FROM node:26-slim AS base
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
+# node 25+ ships w/o corepack; install pnpm ver from packageManager
+RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 
 FROM base AS build
 RUN pnpm install --frozen-lockfile
@@ -12,7 +12,7 @@ RUN pnpm build
 FROM base AS prod-deps
 RUN pnpm install --prod --frozen-lockfile
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 # tini as pid 1 so SIGTERM stops node
 RUN apt-get update && apt-get install -y --no-install-recommends tini \
   && rm -rf /var/lib/apt/lists/*

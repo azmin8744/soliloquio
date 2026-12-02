@@ -6,7 +6,7 @@ use crate::sites;
 use crate::verification_token::{self, TokenKind};
 use argon2::{
     Argon2,
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
+    password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 use repositories::UserModel as Model;
 use repositories::UserRepository;
@@ -119,9 +119,8 @@ fn validate(input: &impl InputValidator) -> Result<(), UserError> {
 }
 
 fn hash_password(password: &str) -> Result<String, UserError> {
-    let salt = SaltString::generate(&mut OsRng);
     Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
+        .hash_password(password.as_bytes())
         .map(|h| h.to_string())
         .map_err(|_| UserError::Internal("Failed to hash password".into()))
 }
