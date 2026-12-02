@@ -93,7 +93,7 @@ impl PostRepository {
         sort_dir: SortDirection,
     ) -> Result<PaginatedPosts, String> {
         let limit = (first.unwrap_or(DEFAULT_PAGE_SIZE as i32) as usize).min(MAX_PAGE_SIZE);
-        let page = page.unwrap_or(1).max(1) as usize;
+        let page = Ord::max(page.unwrap_or(1), 1) as usize;
         let offset = (page - 1) * limit;
         let col = sort_column(&sort_by);
 

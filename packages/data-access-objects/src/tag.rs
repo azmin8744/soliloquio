@@ -68,7 +68,7 @@ impl TagDao {
         }
         Entity::insert_many(models)
             .on_conflict(OnConflict::new().do_nothing().to_owned())
-            .do_nothing()
+            .try_insert()
             .exec(conn)
             .await
             .map(|_| ())

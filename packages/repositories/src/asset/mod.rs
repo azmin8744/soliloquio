@@ -35,7 +35,7 @@ impl AssetRepository {
         after_created_at: Option<chrono::NaiveDateTime>,
         limit: Option<u64>,
     ) -> Result<Vec<Model>, String> {
-        let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE).min(MAX_PAGE_SIZE);
+        let limit = Ord::min(limit.unwrap_or(DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE);
         let after = after_created_at.zip(after_id);
         AssetDao::list_page(db, user_id, after, limit + 1)
             .await

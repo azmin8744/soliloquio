@@ -68,7 +68,7 @@ impl PostDao {
     ) -> Result<Option<Model>, DbErr> {
         let res = Posts::insert(model)
             .on_conflict(OnConflict::columns([Column::SiteId, Column::Slug]).do_nothing().to_owned())
-            .do_nothing()
+            .try_insert()
             .exec(db)
             .await?;
         match res {
