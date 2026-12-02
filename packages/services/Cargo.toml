@@ -24,7 +24,7 @@ argon2 = { version = "0.6.0", features = ["default"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 hmac = "0.13"
 hex = "0.4"
-rand = "0.9"
+rand = "0.10"
 tokio = { version = "1", features = ["net", "time", "rt"] }
 
 [dev-dependencies]
