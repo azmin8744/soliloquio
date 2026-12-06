@@ -1,6 +1,7 @@
 stages:
   - test
   - build
+  - publish
   - dependabot
 
 variables:
@@ -96,6 +97,23 @@ build:frontend:
         $TAGS \
         --push \
         ./client
+
+# v* tag on main -> push main + tag to GitHub
+# vars: GITHUB_REPO (owner/name), GITHUB_TOKEN (masked+protected; protect v* tags)
+publish:github:
+  stage: publish
+  image:
+    name: alpine/git:latest
+    entrypoint: [""]
+  rules:
+    - !reference [.skip_schedule, rules]
+    - if: $CI_COMMIT_TAG =~ /^v\d/
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - git fetch origin main
+    - git merge-base --is-ancestor "$CI_COMMIT_SHA" FETCH_HEAD || { echo "tag not on main"; exit 1; }
+    - git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPO}.git" "${CI_COMMIT_SHA}:refs/heads/main" "refs/tags/${CI_COMMIT_TAG}"
 
 check:backend:
   stage: test
