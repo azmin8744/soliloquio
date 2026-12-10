@@ -1,8 +1,8 @@
-import { JSX } from "preact";
+import type { InputHTMLAttributes, LooseInputHTMLAttributes } from "preact";
 import { useState } from "preact/hooks";
 
 interface PasswordInputProps extends Omit<
-  JSX.InputHTMLAttributes<HTMLInputElement>,
+  LooseInputHTMLAttributes<HTMLInputElement>,
   "type"
 > {
   label?: string;
@@ -29,8 +29,10 @@ export function PasswordInput({
       <div class="relative">
         <input
           id={id}
-          type={visible ? "text" : "password"}
-          {...props}
+          {...({
+            ...props,
+            type: visible ? "text" : "password",
+          } as InputHTMLAttributes)}
           class={`block w-full px-3 py-2 pr-10 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm ${
             error
               ? "border-red-300 text-red-900 placeholder-red-300 focus:ring-red-500 focus:border-red-500"

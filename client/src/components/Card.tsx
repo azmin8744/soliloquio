@@ -1,6 +1,6 @@
-import { JSX } from "preact";
+import type { HTMLAttributes } from "preact";
 
-interface CardProps extends JSX.HTMLAttributes<HTMLDivElement> {
+interface CardProps extends HTMLAttributes<HTMLDivElement> {
   title?: string;
 }
 
