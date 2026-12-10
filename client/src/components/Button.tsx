@@ -1,7 +1,7 @@
-import { JSX } from "preact";
+import type { ButtonHTMLAttributes } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-interface ButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "danger";
   isLoading?: boolean;
 }
