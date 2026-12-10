@@ -18,8 +18,8 @@ importers:
         specifier: 2.11.4
         version: 2.11.4(preact@10.29.8)
       '@tanstack/react-query':
-        specifier: 5.108.4
-        version: 5.108.4(@preact/compat@18.3.2(preact@10.29.8))
+        specifier: 5.108.6
+        version: 5.108.6(@preact/compat@18.3.2(preact@10.29.8))
       astro:
         specifier: 7.4.14
         version: 7.4.14(@types/node@26.6.11)(jiti@1.21.7)(yaml@2.9.1)
@@ -1000,11 +1000,11 @@ packages:
     peerDependencies:
       tailwindcss: '>=3.0.0 || >=4.0.0 || insiders'
 
-  '@tanstack/query-core@5.108.4':
-    resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
+  '@tanstack/query-core@5.108.6':
+    resolution: {integrity: sha512-HvF8gQzWHTd3rSQcY/0wa11qeeCXSd5AOiqzJGiE6tSnA81Y61/aEgt9j94FcBPscMNof+ViDnWPBCOOrxW2fw==}
 
-  '@tanstack/react-query@5.108.4':
-    resolution: {integrity: sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==}
+  '@tanstack/react-query@5.108.6':
+    resolution: {integrity: sha512-kPEd8Vx2KoF80G7PhIdTJ3FHGGLtg9lUgIH4E92HlxCCIit8sa3GuKejEo4V2jezU7ebv3rmRuKMinAYXz+jPA==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -3834,11 +3834,11 @@ snapshots:
       postcss-selector-parser: 6.0.10
       tailwindcss: 3.4.19(yaml@2.9.1)
 
-  '@tanstack/query-core@5.108.4': {}
+  '@tanstack/query-core@5.108.6': {}
 
-  '@tanstack/react-query@5.108.4(@preact/compat@18.3.2(preact@10.29.8))':
+  '@tanstack/react-query@5.108.6(@preact/compat@18.3.2(preact@10.29.8))':
     dependencies:
-      '@tanstack/query-core': 5.108.4
+      '@tanstack/query-core': 5.108.6
       react: '@preact/compat@18.3.2(preact@10.29.8)'
 
   '@tybys/wasm-util@0.10.4':
