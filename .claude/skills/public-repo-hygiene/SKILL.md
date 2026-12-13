@@ -52,7 +52,24 @@ Sources of leaks seen so far:
   email.
 - Local `git config user.email` set to a work address.
 
-Diff-only checks (`git log -G`) miss these; always check `%ae %ce` too.
+Diff-only checks (`git log -G`) miss these; always check `%ae %ce` too, and
+the tagger of release tags.
+
+## Releases
+
+Tags are annotated; the message is the changelog and goes public with the tag.
+
+```sh
+PREV=$(git describe --tags --abbrev=0 main)
+git log --no-merges --format='- %s' "$PREV"..main | grep -vi '^- chore(deps' > .git/TAG_NOTES
+# edit .git/TAG_NOTES (untracked), run checks below on it, then:
+git tag -a vX.Y.Z -F .git/TAG_NOTES main
+git push origin vX.Y.Z
+```
+
+- Tag message + tagger name/email are public. Create tags locally with the
+  public git identity, not in the GitLab UI (uses the GitLab account email).
+- Tag only after the checks below pass on `main`.
 
 ## Local denylist
 
