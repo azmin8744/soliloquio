@@ -18,8 +18,8 @@ importers:
         specifier: 2.11.4
         version: 2.11.4(preact@11.3.0)
       '@tanstack/react-query':
-        specifier: 5.108.6
-        version: 5.108.6(@preact/compat@18.3.2(preact@11.3.0))
+        specifier: 5.108.7
+        version: 5.108.7(@preact/compat@18.3.2(preact@11.3.0))
       astro:
         specifier: 7.4.14
         version: 7.4.14(@types/node@26.6.11)(jiti@1.21.7)(yaml@2.9.1)
@@ -52,8 +52,8 @@ importers:
         specifier: 10.16.0
         version: 10.16.0(jiti@1.21.7)
       eslint-config-prettier:
-        specifier: 10.1.9
-        version: 10.1.9(eslint@10.16.0(jiti@1.21.7))
+        specifier: 10.2.0
+        version: 10.2.0(eslint@10.16.0(jiti@1.21.7))
       eslint-plugin-astro:
         specifier: 3.2.3
         version: 3.2.3(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@1.21.7))(typescript@6.0.3))(eslint@10.16.0(jiti@1.21.7))(typescript-eslint@8.75.0(eslint@10.16.0(jiti@1.21.7))(typescript@6.0.3))
@@ -1000,11 +1000,11 @@ packages:
     peerDependencies:
       tailwindcss: '>=3.0.0 || >=4.0.0 || insiders'
 
-  '@tanstack/query-core@5.108.6':
-    resolution: {integrity: sha512-HvF8gQzWHTd3rSQcY/0wa11qeeCXSd5AOiqzJGiE6tSnA81Y61/aEgt9j94FcBPscMNof+ViDnWPBCOOrxW2fw==}
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
 
-  '@tanstack/react-query@5.108.6':
-    resolution: {integrity: sha512-kPEd8Vx2KoF80G7PhIdTJ3FHGGLtg9lUgIH4E92HlxCCIit8sa3GuKejEo4V2jezU7ebv3rmRuKMinAYXz+jPA==}
+  '@tanstack/react-query@5.108.7':
+    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -1533,8 +1533,8 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-config-prettier@10.1.9:
-    resolution: {integrity: sha512-JnOR0K4u67CWOiSS3vaduGlLUWS32lGiyglMIV6AyvK9DBRpS+QhR2ESKaUe2eWGRsdVmrxy77yaOk2hzDa4Bg==}
+  eslint-config-prettier@10.2.0:
+    resolution: {integrity: sha512-cHIX3FC55lfB6ZTW6Gim/z4/y5kXu+GMGvlU8TJ6QzZFMs3M4SPiUvTx1jp8F7lE/hPv0pXAB3J7AcBo/DINvA==}
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
@@ -3834,11 +3834,11 @@ snapshots:
       postcss-selector-parser: 6.0.10
       tailwindcss: 3.4.19(yaml@2.9.1)
 
-  '@tanstack/query-core@5.108.6': {}
+  '@tanstack/query-core@5.108.7': {}
 
-  '@tanstack/react-query@5.108.6(@preact/compat@18.3.2(preact@11.3.0))':
+  '@tanstack/react-query@5.108.7(@preact/compat@18.3.2(preact@11.3.0))':
     dependencies:
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.7
       react: '@preact/compat@18.3.2(preact@11.3.0)'
 
   '@tybys/wasm-util@0.10.4':
@@ -4446,7 +4446,7 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-prettier@10.1.9(eslint@10.16.0(jiti@1.21.7)):
+  eslint-config-prettier@10.2.0(eslint@10.16.0(jiti@1.21.7)):
     dependencies:
       eslint: 10.16.0(jiti@1.21.7)
 
