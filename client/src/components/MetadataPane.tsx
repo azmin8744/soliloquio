@@ -5,6 +5,7 @@ import { useAssets, useUploadAsset } from "../services/assets/hooks.ts";
 import type { Asset, AssetUrls } from "../services/assets/types.ts";
 import { useTags } from "../services/tags/hooks.ts";
 import { TagInput } from "./TagInput.tsx";
+import { type DisplaySize, imageMarkup } from "../utils/image_markup.ts";
 
 interface MetadataPaneProps {
   siteId: string;
@@ -25,6 +26,13 @@ const SIZE_LABELS: { key: SizeKey; label: string }[] = [
   { key: "original", label: "Original" },
 ];
 
+const DISPLAY_SIZES: { key: DisplaySize | null; label: string }[] = [
+  { key: null, label: "Auto" },
+  { key: "s", label: "S" },
+  { key: "m", label: "M" },
+  { key: "l", label: "L" },
+];
+
 interface ImageTileProps {
   asset: Asset;
   selected: boolean;
@@ -43,15 +51,20 @@ function ImageTile({
   onClearCover,
 }: ImageTileProps) {
   const [showSizes, setShowSizes] = useState(false);
+  const [displaySize, setDisplaySize] = useState<DisplaySize | null>(null);
 
   useEffect(() => {
     if (!selected) setShowSizes(false);
   }, [selected]);
 
+  useEffect(() => {
+    if (!showSizes) setDisplaySize(null);
+  }, [showSizes]);
+
   const handleInsert = (sizeKey: SizeKey) => {
     const url = asset.urls[sizeKey];
     const name = asset.originalFilename.replace(/\.[^.]+$/, "");
-    pendingInsertText.value = `![${name}](${url})`;
+    pendingInsertText.value = imageMarkup(url, name, displaySize);
     setShowSizes(false);
   };
 
@@ -115,7 +128,7 @@ function ImageTile({
       </div>
       {/* Size dropdown */}
       {showSizes && (
-        <div class="absolute inset-0 bg-white flex flex-col z-10">
+        <div class="absolute inset-0 bg-white flex flex-col z-10 overflow-y-auto">
           <div class="flex items-center justify-between px-2 py-1 border-b border-gray-200">
             <span class="text-xs font-medium text-gray-700">Pick size</span>
             <button
@@ -125,6 +138,31 @@ function ImageTile({
             >
               ✕
             </button>
+          </div>
+          {/* Display size: Auto = markdown, S/M/L = <img class="size-*"> */}
+          <div
+            class="flex gap-0.5 px-2 py-1 border-b border-gray-200"
+            role="radiogroup"
+            aria-label="Display size"
+            // keep tile selected (tile click toggles selection)
+            onClick={(e) => e.stopPropagation()}
+          >
+            {DISPLAY_SIZES.map(({ key, label }) => (
+              <button
+                type="button"
+                key={label}
+                role="radio"
+                aria-checked={displaySize === key}
+                onClick={() => setDisplaySize(key)}
+                class={`flex-1 py-0.5 text-xs rounded ${
+                  displaySize === key
+                    ? "bg-indigo-600 text-white"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           {SIZE_LABELS.map(({ key, label }) => (
             <button
